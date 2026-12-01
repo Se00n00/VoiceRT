@@ -7,12 +7,10 @@ importing this package never loads weights.
 """
 from src.models.llm import LlmConfig, LlmModel, LlmResult, LlmToken
 from src.models.stt import SttConfig, SttModel, SttResult
-from src.models.tts import TtsAudio, TtsConfig, TtsModel
 from src.models.vad import VadConfig, VadModel, VadSegments
 
 __all__ = [
     "VadConfig", "VadModel", "VadSegments",
     "SttConfig", "SttModel", "SttResult",
     "LlmConfig", "LlmModel", "LlmResult", "LlmToken",
-    "TtsConfig", "TtsModel", "TtsAudio",
 ]

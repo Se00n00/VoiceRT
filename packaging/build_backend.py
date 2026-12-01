@@ -1,7 +1,8 @@
 """Build the relocatable Python backend bundle consumed by Tauri.
 
-Installs runtime wheels into ``backend-dist/site-packages``, copies ``src``
-and ``engine`` next to a fetched CPython, and verifies the imports.
+Installs runtime wheels and the English spaCy model into
+``backend-dist/site-packages``, copies ``src`` and ``engine`` next to a
+fetched CPython, and verifies the imports.
 """
 
 import argparse
@@ -9,6 +10,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
 from pathlib import Path
 
 from fetch_python import PythonRuntime
@@ -16,6 +19,11 @@ from fetch_python import PythonRuntime
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DEST = ROOT / "src" / "tauri" / "src-tauri" / "backend-dist"
 REQUIREMENTS = Path(__file__).with_name("requirements-runtime.txt")
+SPACY_MODEL_URL = (
+    "https://huggingface.co/spacy/en_core_web_sm/resolve/"
+    "8fb6f8155286360bf5486fe399e2738d1df7ded2/"
+    "en_core_web_sm-any-py3-none-any.whl")
+SPACY_MODEL_WHEEL = "en_core_web_sm-3.7.1-py3-none-any.whl"
 IGNORE = shutil.ignore_patterns(
     "__pycache__", "*.pyc", "*.pyo", "tauri", "node_modules", "target")
 HOST_TARGET = "windows" if os.name == "nt" else "linux"
@@ -93,6 +101,32 @@ class BackendBundle:
         ]
         print("+", " ".join(cmd), flush=True)
         subprocess.run(cmd, check=True)
+        self.install_spacy_model(python, site)
+
+    def install_spacy_model(self, python: Path, site: Path) -> None:
+        """Bundle the English spaCy model misaki loads during TTS warm.
+
+        Downloads the pinned Hugging Face wheel, gives it a PEP 440 version,
+        and installs it without letting uv touch the existing spaCy.
+        """
+        uv = shutil.which("uv")
+        if not uv:
+            raise SystemExit("uv not found on PATH")
+        with tempfile.TemporaryDirectory() as tmp:
+            wheel = Path(tmp) / SPACY_MODEL_WHEEL
+            print(f"+ download {SPACY_MODEL_URL}", flush=True)
+            with urllib.request.urlopen(SPACY_MODEL_URL, timeout=120) as src:
+                wheel.write_bytes(src.read())
+            cmd = [
+                uv, "pip", "install",
+                "--python", str(python),
+                "--target", str(site),
+                "--link-mode", "copy",
+                "--no-deps",
+                str(wheel),
+            ]
+            print("+", " ".join(cmd), flush=True)
+            subprocess.run(cmd, check=True)
 
     def copy_code(self) -> None:
         """Copy the runtime source tree into the bundle.
@@ -132,7 +166,8 @@ class BackendBundle:
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join([str(self.dest), str(site)])
         code = (
-            "import fastapi, uvicorn, torch, transformers, soundfile; "
+            "import fastapi, uvicorn, torch, transformers, soundfile, spacy; "
+            "spacy.load('en_core_web_sm', enable=['tok2vec', 'tagger']); "
             "print('backend imports ok')"
         )
         subprocess.run([str(python), "-c", code], cwd=self.dest,

@@ -3,12 +3,26 @@
 VoiceRT ships as a Tauri app with a relocatable CPython backend inside the
 installer. There is no system Python or `pip install` step on the user's box.
 
+## One command
+
+```bash
+python packaging/build_release.py --target linux --clean
+# Windows: python packaging/build_release.py --target windows --clean
+```
+
+This builds `backend-dist`, installs the frontend lockfile, builds the Tauri
+installer, and prints the artifact path. Use `--skip-backend`,
+`--skip-npm-install`, `--skip-installer`, or `--no-verify` for partial runs.
+The default bundle is `deb` on Linux and `nsis` on Windows; override it with
+`--bundles deb`, `--bundles nsis`, or a comma-separated list.
+
 ## Backend bundle
 
 `packaging/build_backend.py` produces `src/tauri/src-tauri/backend-dist`:
 
 - `python/` — python-build-standalone CPython 3.12
 - `site-packages/` — runtime wheels (CPU torch, torchaudio, FastAPI, Kokoro)
+  plus the pinned `en_core_web_sm` model misaki needs during TTS warm
 - `src/`, `engine/` — backend source
 - `VERSION` — `git describe` stamp
 

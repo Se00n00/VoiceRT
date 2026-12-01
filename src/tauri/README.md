@@ -19,8 +19,7 @@ cd src/tauri && npm install && npm run dev
 cd src/tauri && npm run tauri:dev
 
 # 4) release installer with the bundled backend
-python packaging/build_backend.py --target linux
-cd src/tauri && npm run tauri:build
+python packaging/build_release.py --target linux --clean
 ```
 
 Checks: `npm run typecheck`, `npm run build`.
