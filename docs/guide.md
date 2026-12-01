@@ -686,6 +686,36 @@ All plots in `benchmarks/results/plots_fused/` · capacity math in `src/models/r
 - [9]: https://www.langchain.com/blog/context-engineering-for-agents | Context Engineering for Agents - by LangChain
 - [10]: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents | Effective context engineering for AI agents - by Anthropic (Applied AI team)
 
+### Tool Design
+
+- [13]: https://arxiv.org/abs/2405.15793 | SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (NeurIPS 2024) - by John Yang et al.
+- [14]: https://aclanthology.org/2025.realm-1.5.pdf | The Art of Tool Interface Design (REALM 2025) - by Yunnan Wu et al. (Meta)
+- [15]: https://arxiv.org/abs/2604.03465 | The Tool Illusion: Rethinking Tool Use in Web Agents - arXiv 2026
+- [16]: https://arxiv.org/abs/2605.10555 | Agent-First Tool APIs: Rethinking Enterprise Service Interfaces for LLM-Native Execution - by Kai Pan, Rong Hou
+- [17]: https://arxiv.org/abs/2405.17935 | Tool Learning with Large Language Models: A Survey - by Yujia Qin et al.
+- [18]: https://www.anthropic.com/engineering/writing-tools-for-agents | Writing effective tools for AI agents - by Anthropic (Applied AI team)
+
+### Browser Use
+
+- [19]: https://arxiv.org/abs/2510.02418 | BrowserArena: Evaluating LLM Agents on Real-World Web Navigation Tasks - arXiv 2025
+- [20]: https://arxiv.org/abs/2608.17319 | Wuying-Browser-Agent: Real-World Centric Fundamental Long-Horizon Browser Agents - arXiv 2026
+- [21]: https://arxiv.org/abs/2608.08392 | CAP: A Scalable Benchmark for Evaluating Cross-Site Browser Agents with Complex Actions and Perception (COLM 2026)
+
+### Shell Use
+
+- [22]: https://arxiv.org/abs/2601.11868 | Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces - by Mike A. Merrill et al.
+- [23]: https://arxiv.org/abs/2605.22535 | TerminalWorld: Benchmarking Agents on Real-World Terminal Tasks - by Zhaoyang Chu et al.
+- [24]: https://arxiv.org/abs/2606.28480 | TUA-Bench: A Benchmark for General-Purpose Terminal-Use Agents - by Shoufa Chen et al.
+- [25]: https://arxiv.org/abs/2607.21642 | CARE: Pre-Execution Command Verification for Shell-Executing LLM Agents - arXiv 2026
+
+### Computer Use
+
+- [26]: https://arxiv.org/abs/2404.07972 | OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real Computer Environments (NeurIPS 2024) - by Tianbao Xie et al.
+- [27]: https://arxiv.org/abs/2608.18307 | ComponentBench: Diagnosing Component-Level Failures in Computer-Use Agents (COLM 2026) - by Tianchen Guan et al.
+- [28]: https://arxiv.org/abs/2511.04307 | GUI-360°: A Comprehensive Dataset and Benchmark for Computer-Using Agents - by Jian Mu et al.
+- [29]: https://arxiv.org/abs/2506.04135 | macOSWorld: A Multilingual Interactive Benchmark for GUI Agents - by Pei Yang, Hai Ci, Mike Zheng Shou
+- [30]: https://arxiv.org/abs/2505.13227 | Scaling Computer-Use Grounding via User Interface Decomposition and Synthesis (OSWorld-G / Jedi) - by Tianbao Xie et al.
+
 More: [`architecture.md`](architecture.md) startup + WS flow, [`capacity.md`](capacity.md) VRAM math, plots in `benchmarks/results/plots_fused/`.
 
 ---
