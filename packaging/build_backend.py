@@ -23,7 +23,8 @@ SPACY_MODEL_URL = (
     "https://huggingface.co/spacy/en_core_web_sm/resolve/"
     "8fb6f8155286360bf5486fe399e2738d1df7ded2/"
     "en_core_web_sm-any-py3-none-any.whl")
-SPACY_MODEL_WHEEL = "en_core_web_sm-3.7.1-py3-none-any.whl"
+SPACY_MODEL_VERSION = "3.7.1"
+SPACY_MODEL_WHEEL = f"en_core_web_sm-{SPACY_MODEL_VERSION}-py3-none-any.whl"
 IGNORE = shutil.ignore_patterns(
     "__pycache__", "*.pyc", "*.pyo", "tauri", "node_modules", "target")
 HOST_TARGET = "windows" if os.name == "nt" else "linux"
@@ -112,6 +113,10 @@ class BackendBundle:
         uv = shutil.which("uv")
         if not uv:
             raise SystemExit("uv not found on PATH")
+        installed = site / f"en_core_web_sm-{SPACY_MODEL_VERSION}.dist-info"
+        if installed.is_dir():
+            print("+ spaCy model already bundled", flush=True)
+            return
         with tempfile.TemporaryDirectory() as tmp:
             wheel = Path(tmp) / SPACY_MODEL_WHEEL
             print(f"+ download {SPACY_MODEL_URL}", flush=True)
