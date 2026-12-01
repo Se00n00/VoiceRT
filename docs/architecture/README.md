@@ -34,7 +34,6 @@ One backend on `:8004`, one GPU process at a time on a 4 GB card:
 
 ```
 voicert (Tauri)   ──:8004──▶ src.server   voice + terminal + GUI turns
-console_cli       ─────────▶             text REPL (no GPU)
 ```
 
 ## The three things worth knowing
@@ -70,7 +69,6 @@ first backend start; paths in `src/paths.py:VoicertPaths`, store in
 ├── voicert.log             # timestamped log
 ├── memory/                 # episodic.db + facts.md
 ├── sessions/               # JSON session files (mirrored into voicert.db)
-│   └── tg/                 # Telegram pairing + bot state
 └── tool_outputs/           # spilled tool outputs over spill_chars (8000)
 ```
 

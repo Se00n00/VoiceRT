@@ -6,6 +6,10 @@ here so every route module imports the same objects.
 
 import asyncio
 import base64
+import os
+import shutil
+import sys
+import threading
 import time
 
 import numpy as np
@@ -27,17 +31,84 @@ __all__ = [
     "_titled_sids",
     "_t_boot",
     "_wav_b64",
+    "bonsai_available",
     "get_agent",
     "get_brain_mode",
     "note_turn_end",
     "note_turn_start",
+    "profile_available",
+    "qwen_available",
     "qwen_leg",
+    "retry_warm",
+    "start_warm",
     "switch_brain_mode",
+    "visible_profiles",
+    "warm_status",
 ]
 
 _t_boot = time.time()
 _agent = None
+_agent_lock = threading.Lock()
 _switch_lock = None
+_warm_task = None
+_warm_event = None
+_warm_state = {"started": False, "warming": False, "warm_error": ""}
+
+
+def warm_status() -> dict:
+    """Warm task state for /health while the backend stays live.
+
+    ..
+    """
+    return dict(_warm_state)
+
+
+def start_warm() -> None:
+    """Start the one background warm task (idempotent).
+
+    ..
+    """
+    global _warm_task, _warm_event
+    if _warm_event is None:
+        _warm_event = asyncio.Event()
+    if _warm_task is not None and not _warm_task.done():
+        return
+    _warm_task = asyncio.create_task(_warm_agent())
+
+
+def retry_warm() -> None:
+    """Rebuild the agent and warm again after a fixable failure.
+
+    ..
+    """
+    global _agent
+    if _warm_task is not None and not _warm_task.done():
+        return
+    with _agent_lock:
+        agent = _agent
+        if agent is not None and getattr(agent, "warmed", False):
+            return
+        _agent = None
+    start_warm()
+
+
+async def _warm_agent() -> None:
+    """Build and warm the agent without blocking uvicorn bind.
+
+    ..
+    """
+    _warm_state["started"] = True
+    _warm_state["warming"] = True
+    _warm_state["warm_error"] = ""
+    try:
+        agent = await asyncio.to_thread(get_agent)
+        await agent.warm()
+    except Exception as exc:  # noqa: BLE001 - reported on /health
+        _warm_state["warm_error"] = f"{type(exc).__name__}: {exc}"[:300]
+    finally:
+        _warm_state["warming"] = False
+        if _warm_event is not None:
+            _warm_event.set()
 
 
 def _lock():
@@ -123,6 +194,60 @@ MODEL_PROFILES = {
 }
 
 
+def _flag(name: str, default: str = "1") -> bool:
+    """Read a boolean environment flag with a default.
+
+    ..
+    """
+    raw = os.environ.get(name, default).strip().lower()
+    return raw not in ("0", "false", "no", "off", "disable")
+
+
+def qwen_available() -> bool:
+    """Whether the local fused Qwen leg can run in this build.
+
+    ..
+    """
+    if not _flag("VOICERT_LOCAL_LLM"):
+        return False
+    return sys.platform != "win32"
+
+
+def bonsai_available() -> bool:
+    """Whether the Prism llama-server sidecar is present and enabled.
+
+    ..
+    """
+    if not _flag("VOICERT_ENABLE_BONSAI"):
+        return False
+    exe = "llama-server.exe" if sys.platform == "win32" else "llama-server"
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    local = os.path.join(root, "third_party", "llama.cpp", "build", "bin", exe)
+    return os.path.isfile(local) or shutil.which(exe) is not None
+
+
+def profile_available(name: str) -> bool:
+    """Whether a profile is usable in this build.
+
+    ..
+    """
+    key = str(name or "").strip().lower()
+    if key == "qwen":
+        return qwen_available()
+    if key == "bonsai":
+        return bonsai_available()
+    return key in MODEL_PROFILES
+
+
+def visible_profiles() -> dict:
+    """Profiles offered by /model for this build.
+
+    ..
+    """
+    return {k: v for k, v in MODEL_PROFILES.items() if profile_available(k)}
+
+
 DEFAULT_MODEL = "groq"
 """Boot profile (groq/oss-120b); falls back to qwen without a key."""
 
@@ -173,7 +298,7 @@ async def switch_brain_mode(mode: str) -> dict:
         else:
             prev = str(_brain.get("prev_model") or "")
             _brain["prev_model"] = ""
-            if prev and prev in MODEL_PROFILES and (_current_model.get("name") or "") == "groq":
+            if prev and profile_available(prev) and (_current_model.get("name") or "") == "groq":
                 out["model"] = await switch_model(prev)
     except Exception as exc:
         out["model"] = {"kind": "error", "message": str(exc)[:200]}
@@ -412,7 +537,10 @@ async def switch_model(name: str) -> dict:
     profile = MODEL_PROFILES.get(name)
     if profile is None:
         return {"kind": "error",
-                "message": f"unknown model {name!r}; available: {sorted(MODEL_PROFILES)}"}
+                "message": f"unknown model {name!r}; available: {sorted(visible_profiles())}"}
+    if not profile_available(name):
+        return {"kind": "error",
+                "message": f"{name} is not available in this build"}
     if not profile.get("ready"):
         return {"kind": "error",
                 "message": f"{profile['label']} not switchable yet: {profile['desc']}"}
@@ -522,7 +650,7 @@ def _apply_default_profile(agent) -> None:
             agent.chat_model = ChatModel.get(
                 backend, str(profile.get("model", "") or ""))
         except SystemExit:
-            _current_model["name"] = "qwen"
+            _current_model["name"] = "qwen" if qwen_available() else "groq"
             return
         except Exception:
             return
@@ -531,7 +659,7 @@ def _apply_default_profile(agent) -> None:
             agent.agent = agent.build_longrunning_agent()
         except Exception:
             agent.llm, agent.chat_model = old_llm, old_chat
-            _current_model["name"] = "qwen"
+            _current_model["name"] = "qwen" if qwen_available() else "groq"
             return
         agent.worker.warmed = True
     except Exception:
@@ -549,29 +677,37 @@ def get_agent():
     text-only backend, it doesn't remove the voice paths.
     """
     global _agent
-    if _agent is None:
-        import os
+    if _agent is not None:
+        return _agent
+    with _agent_lock:
+        if _agent is None:
+            from src.agent.long_running import LongRunningConfig
+            from src.agent.voice_agent.agent import VoiceAgent, VoiceAgentConfig
+            from src.models.llm import LlmConfig
 
-        from src.agent.long_running import LongRunningConfig
-        from src.agent.voice_agent.agent import VoiceAgent, VoiceAgentConfig
-
-        try:
-            VoicertSetup.ensure()
-            VoicertStore().log("info", "backend start")
-        except Exception:
-            pass
-        text_only = os.environ.get("VOICE_TEXT_ONLY", "").strip() == "1"
-        harness = LongRunningConfig(speak_text_turns=not text_only)
-        cfg = VoiceAgentConfig(harness=harness)
-        _agent = VoiceAgent(cfg)
-        _apply_default_profile(_agent)
-        try:
-            _agent.active_model_label = str(
-                MODEL_PROFILES.get(
-                    str(_current_model.get("name", "") or ""),
-                    {}).get("label", "") or "gpt-oss-120b")
-        except Exception:
-            pass
+            try:
+                VoicertSetup.ensure()
+                VoicertStore().log("info", "backend start")
+            except Exception:
+                pass
+            text_only = os.environ.get("VOICE_TEXT_ONLY", "").strip() == "1"
+            llm_cfg = LlmConfig()
+            if not _flag("VOICERT_LOCAL_LLM"):
+                llm_cfg = LlmConfig(
+                    backend=str(_current_model.get("name") or DEFAULT_MODEL))
+            harness = LongRunningConfig(
+                speak_text_turns=not text_only, llm=llm_cfg)
+            cfg = VoiceAgentConfig(harness=harness)
+            agent = VoiceAgent(cfg)
+            _apply_default_profile(agent)
+            try:
+                agent.active_model_label = str(
+                    MODEL_PROFILES.get(
+                        str(_current_model.get("name", "") or ""),
+                        {}).get("label", "") or "gpt-oss-120b")
+            except Exception:
+                pass
+            _agent = agent
     return _agent
 
 

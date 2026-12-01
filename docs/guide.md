@@ -74,13 +74,10 @@ voice-pipeline/
 │   │   ├── memory.py        # session memory
 │   │   ├── episodic.py      # L2 store
 │   │   ├── facts.py         # L3 facts
-│   │   ├── contacts.py      # contacts
 │   │   ├── prompts.py       # prompt helpers
 │   │   ├── title.py         # session titles
 │   │   ├── simtask.py       # sim-agent subtasks
 │   │   ├── shell.py         # persistent shell
-│   │   ├── pairing.py       # device pairing
-│   │   ├── tg_poll.py       # telegram polling
 │   │   ├── middleware/
 │   │   │   ├── errors.py    # error hints
 │   │   │   ├── inject.py    # tool injection
@@ -136,7 +133,6 @@ voice-pipeline/
 │   │       └── tensor.py    # tensor helpers
 │   ├── server/
 │   │   ├── state.py         # process-wide agent
-│   │   ├── console_cli.py   # REPL console
 │   │   ├── __main__.py      # server entry
 │   │   └── routes/
 │   │       ├── talk.py      # /talk websocket

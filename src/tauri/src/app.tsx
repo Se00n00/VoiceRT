@@ -86,6 +86,8 @@ export function App() {
   const [bridgeOk, setBridgeOk] = createSignal(false);
   const [agentLoaded, setAgentLoaded] = createSignal(false);
   const [missing, setMissing] = createSignal<string[]>([]);
+  const [warming, setWarming] = createSignal(false);
+  const [warmError, setWarmError] = createSignal("");
   const [sessionId, setSessionId] = createSignal(newSessionId());
   const [sessionName, setSessionName] = createSignal("New session");
   const [cwd, setCwd] = createSignal("/");
@@ -550,6 +552,8 @@ export function App() {
       setBridgeOk(true);
       setAgentLoaded(met.health.agent_loaded);
       setMissing(met.health.missing);
+      setWarming(!!met.health.warming);
+      setWarmError(met.health.warm_error ?? "");
       setMetrics(met);
       setCtxPct(met.context);
       setLegs({ legs: met.legs, model: met.model, policy: met.policy });
@@ -623,7 +627,7 @@ export function App() {
       return;
     }
     if (!(await ensureSocket())) {
-      push("err", "bridge is down — start `PYTHONPATH=. .venv/bin/python bridge.py` then retry.");
+      push("err", "backend is down — wait for it to start, or run `python -m src.server` in dev.");
       return;
     }
     const tagged = withDirectives(text);
@@ -1027,8 +1031,22 @@ export function App() {
 
           <Show when={!bridgeOk()}>
             <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-red-300/80">
-              Bridge is down at <span class="font-mono">{bridgeUrl()}</span> — start{" "}
-              <span class="font-mono">bridge.py</span> first. This window never spawns the model itself.
+              Backend is starting at <span class="font-mono">{bridgeUrl()}</span> — the desktop
+              app spawns it automatically; in the browser preview run{" "}
+              <span class="font-mono">python -m src.server</span>.
+            </p>
+          </Show>
+
+          <Show when={bridgeOk() && (warming() || (!agentLoaded() && !warmError()))}>
+            <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-amber-200/80">
+              Backend is warming — first run downloads the local voice models. This can take a few
+              minutes.
+            </p>
+          </Show>
+
+          <Show when={bridgeOk() && !!warmError()}>
+            <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-red-300/80">
+              Backend warm failed: <span class="font-mono">{warmError()}</span>
             </p>
           </Show>
 
@@ -1138,7 +1156,7 @@ export function App() {
                 <p class="mb-3 text-[11px] uppercase tracking-widest text-white/40">Info</p>
                 <Show
                   when={metrics()}
-                  fallback={<p class="text-center text-xs text-white/40">no metrics yet — is bridge.py up?</p>}
+                  fallback={<p class="text-center text-xs text-white/40">no metrics yet — backend starting?</p>}
                 >
                   {(m) => (
                     <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">

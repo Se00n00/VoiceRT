@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Request
 
+from .. import state
 from ..services import keys as service
 
 router = APIRouter(tags=["keys"])
@@ -24,7 +25,10 @@ async def key_store(request: Request) -> dict:
         payload = await request.json()
     except Exception:
         payload = {}
-    return service.store(payload)
+    result = service.store(payload)
+    if result.get("kind") == "ok":
+        state.retry_warm()
+    return result
 
 
 @router.delete("/keys/{provider}")

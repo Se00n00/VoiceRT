@@ -42,6 +42,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 | 05 | [Models](docs/architecture/05-models.md) | four legs, backends, streaming, VRAM |
 | 06 | [Processes](docs/architecture/06-processes.md) | backend endpoints, startup-warm trap |
 | 07 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
+| — | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
 
 ---
 
@@ -174,11 +175,11 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
   voicert (Tauri)   ──:8004──▶ src.server    /health /model /term/{stt,say} /term /deep
   src.server        ──:8004──▶ voice API     /chat WS · /talk/offer
-  src.server.console_cli ────▶ text REPL
+  voicert (release) ─────────▶ src.server    spawns backend-dist, kills it on exit
                     └──────────▶ runs ONE at a time, never two
 
-  ⚠ uvicorn awaits lifespan BEFORE it binds. A warm that hangs leaves NO listener,
-    which the GUI cannot tell from a dead backend.  (fix pending)
+  The backend binds before warming; /health reports warming and warm_error while
+  first-run model downloads finish.
 
 ─── 07 / INFERENCE ───────────────────────────────────────────────────────────────────────────
 

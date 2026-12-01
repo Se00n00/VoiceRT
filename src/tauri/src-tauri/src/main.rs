@@ -1,10 +1,35 @@
-// VoiceRT Tauri shell: pure client window. No sidecar, no Python spawn.
-// Start bridge.py separately: `PYTHONPATH=. .venv/bin/python bridge.py`
-// The frontend talks to it at VITE_VOICE_BRIDGE (default 127.0.0.1:8004).
+//! VoiceRT Tauri shell: bundled backend plus the SolidJS client window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod backend;
+
+use tauri::Manager;
+
 fn main() {
-    tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let state = backend::BackendState::new();
+            if let Err(err) = backend::spawn(app.handle(), &state) {
+                eprintln!("backend start failed: {err}");
+            }
+            app.manage(state);
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|app, event| {
+        if matches!(
+            event,
+            tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
+        ) {
+            if let Some(state) = app.try_state::<backend::BackendState>() {
+                backend::kill(&state);
+            }
+        }
+    });
 }

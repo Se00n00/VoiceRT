@@ -1,7 +1,7 @@
 import { u8ToB64 } from "../audio/dsp.js";
 
-// Bridge HTTP+WS client. Pure web build: no node:child_process, no spawning.
-// The Tauri app is a pure client — point it at an already-running bridge.py.
+// Bridge HTTP+WS client. The Tauri shell owns the bundled backend process;
+// the browser preview points at an already-running src.server on :8004.
 export type TurnEvent =
   | { event: "action"; action: Record<string, unknown>; ts?: number }
   | { event: "observation"; observation: string; ts?: number }
@@ -40,10 +40,28 @@ async function json<T>(r: Response): Promise<T> {
   return (await r.json()) as T;
 }
 
-export async function health(): Promise<{ ok: boolean; agent_loaded?: boolean; missing?: string[] }> {
+export async function health(): Promise<{
+  ok: boolean;
+  agent_loaded?: boolean;
+  missing?: string[];
+  warming?: boolean;
+  warm_error?: string;
+}> {
   const r = await fetch(`${API}/health`);
-  const j = await json<{ ok?: boolean; agent_loaded?: boolean; missing?: string[] }>(r);
-  return { ok: !!j.ok, agent_loaded: j.agent_loaded, missing: j.missing ?? [] };
+  const j = await json<{
+    ok?: boolean;
+    agent_loaded?: boolean;
+    missing?: string[];
+    warming?: boolean;
+    warm_error?: string;
+  }>(r);
+  return {
+    ok: !!j.ok,
+    agent_loaded: j.agent_loaded,
+    missing: j.missing ?? [],
+    warming: !!j.warming,
+    warm_error: j.warm_error ?? "",
+  };
 }
 
 export async function stt(
@@ -236,7 +254,7 @@ export type Metrics = {
   ram: { total_mb: number; used_mb: number; available_mb: number };
   cpu: { percent: number; load: number[]; count: number };
   gpu_util: number;
-  health: { agent_loaded: boolean; missing: string[] };
+  health: { agent_loaded: boolean; missing: string[]; warming?: boolean; warm_error?: string };
   context: { tokens: number; ctx: number; pct: number };
   legs: Legs["legs"];
   model: Legs["model"];

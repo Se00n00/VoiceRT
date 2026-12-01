@@ -102,7 +102,7 @@ flowchart LR
 
 | Component | Responsibility | Inputs → Outputs | Errors |
 |---|---|---|---|
-| `src/server` (`__main__`, `__init__`, `state`, `routes/*`, `console_cli`) | process-wide agent, HTTP+WS API, model switching | HTTP/WS → JSON/events; `switch_model(name)` | error dicts, never raises (`switch_model`); refusal latches |
+| `src/server` (`__main__`, `__init__`, `state`, `routes/*`) | process-wide agent, HTTP+WS API, model switching | HTTP/WS → JSON/events; `switch_model(name)` | error dicts, never raises (`switch_model`); refusal latches |
 | `VoiceAgent` (`src/agent/voice_agent/agent.py`) | text + voice entries over harness + cascade | audio/text → reply/events | worker-down text, never raises turns |
 | `LongRunningAgent` (`src/agent/long_running/agent.py`) | model legs, stores, public entries; turn work in `TurnRunner` + services | text → reply str / events | `ValueError` empty; down-notice; `TurnBoxError` inside box only |
 | `CascadePipeline` (`src/agent/voice_agent/cascade.py`) | VAD/STT/LLM/TTS voice turns | wav → wav + node timings | leg failures as events |

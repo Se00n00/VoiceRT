@@ -5,7 +5,7 @@ loop) and exposes it over HTTP + WebSocket on :8004. Run ONE backend
 process (same 4GB GPU).
 
 Endpoints (see ``src/server/routes/`` for the handlers):
-- ``GET /health`` — {ok, agent_loaded, missing}
+- ``GET /health`` — {ok, agent_loaded, missing, warming, warm_error}
 - ``GET /model`` — {current, available:[{name, model, backend, desc, ready}]}
 - ``POST /model/switch`` {name} — hot-swap the LLM leg (VRAM-safe)
 - ``GET /brain`` — {mode, available} (voice agent vs LLM-harness-only)
@@ -63,14 +63,7 @@ def create_app(agent=None):
 
     @app.on_event("startup")
     async def _warm():
-        ag = state.get_agent()
-        try:
-            await ag.warm()
-            print("bridge ready", flush=True)
-            if getattr(ag, "missing", []):
-                print(f"bridge missing: {ag.missing}", flush=True)
-        except Exception as exc:
-            print(f"bridge not warmed: {exc}", flush=True)
+        state.start_warm()
 
     return app
 

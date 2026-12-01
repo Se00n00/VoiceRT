@@ -12,12 +12,24 @@ missing/wedged driver must degrade to CPU fallback, never to a hang.
 
 Full design: ``docs/plans/gpu-memory-guard.md``.
 """
-import fcntl
 import os
 import subprocess
+import tempfile
+
+import psutil
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 LOCK_ENV = "VOICE_GPU_LOCK"
-LOCK_PATH_DEFAULT = "/tmp/voice-gpu.lock"
+LOCK_PATH_DEFAULT = os.path.join(tempfile.gettempdir(), "voice-gpu.lock")
 MODE_ENV = "VOICE_GUARD"
 SMI_TIMEOUT_S = 5
 COMPILE_RESERVE_MB = 400.0
@@ -108,7 +120,13 @@ _LOCK_FD = None
 
 
 def _holder_cmd(pid: int) -> str:
+    """Best-effort holder command line on POSIX and Windows.
+
+    ..
+    """
     try:
+        if os.name == "nt":
+            return " ".join(psutil.Process(pid).cmdline())[:120]
         with open(f"/proc/{pid}/cmdline", "rb") as f:
             return f.read().replace(b"\0", b" ").decode(
                 "utf-8", "replace").strip()[:120]
@@ -117,11 +135,42 @@ def _holder_cmd(pid: int) -> str:
 
 
 def _pid_alive(pid: int) -> bool:
+    """Whether a pid exists without signalling it.
+
+    ..
+    """
     try:
-        os.kill(pid, 0)
-        return True
+        return psutil.pid_exists(int(pid))
     except Exception:
         return False
+
+
+def _lock_file(fd) -> None:
+    """Take the non-blocking exclusive tenant lock on one open file.
+
+    ..
+    """
+    if fcntl is not None:
+        fcntl.flock(fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return
+    fd.seek(0, os.SEEK_END)
+    if fd.tell() == 0:
+        fd.write("0")
+        fd.flush()
+    fd.seek(0)
+    msvcrt.locking(fd.fileno(), msvcrt.LK_NBLCK, 1)
+
+
+def _unlock_file(fd) -> None:
+    """Release the tenant lock for tests and process teardown.
+
+    ..
+    """
+    if fcntl is not None:
+        fcntl.flock(fd.fileno(), fcntl.LOCK_UN)
+        return
+    fd.seek(0)
+    msvcrt.locking(fd.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def tenant_holder() -> tuple[int | None, str]:
@@ -154,7 +203,7 @@ def acquire_tenant_lock() -> tuple[bool, int | None, str]:
     except Exception as exc:  # noqa: BLE001 - unwritable lock dir
         return False, -1, f"could not open lockfile {path}: {exc}"
     try:
-        fcntl.flock(fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        _lock_file(fd)
     except (BlockingIOError, OSError):
         fd.close()
         pid, cmd = tenant_holder()
@@ -178,7 +227,7 @@ def release_tenant_lock() -> None:
     fd, _LOCK_FD = _LOCK_FD, None
     if fd is not None:
         try:
-            fcntl.flock(fd.fileno(), fcntl.LOCK_UN)
+            _unlock_file(fd)
         except Exception:
             pass
         try:
@@ -207,10 +256,12 @@ def sidecar_gpu_estimate(backend: str, config=None) -> tuple[bool, float]:
 
 
 def _ram_avail_gb() -> float:
-    try:
-        from src.models.bonsai import BonsaiLlamaCpp
+    """Free RAM in GB without touching the Bonsai sidecar.
 
-        return float(BonsaiLlamaCpp.mem_available_gb())
+    ..
+    """
+    try:
+        return float(psutil.virtual_memory().available) / 1e9
     except Exception:
         return 0.0
 

@@ -1,14 +1,14 @@
 # 06 — Processes
 
-One backend on `:8004`, plus a GUI client and a GPU-free text console.
+One backend on `:8004`, started by the Tauri client or manually in development.
 
 ## 6.1 Which process is which
 
 | Command | Port | Purpose |
 |---|---|---|
 | `PYTHONPATH=. .venv/bin/python -m src.server` | 8004 | FastAPI backend (voice + text + GUI) |
-| `PYTHONPATH=. .venv/bin/python -m src.server.console_cli` | — | text REPL (no GPU) |
-| `cd src/tauri && npm run dev` | — | Tauri + SolidJS client |
+| `cd src/tauri && npm run dev` | — | Tauri + SolidJS client (dev backend manual) |
+| `voicert` (bundled release) | 8004 | Tauri client spawns `backend-dist` and kills it on exit |
 
 **Run one at a time.** Two agents = two weight copies = CUDA OOM on a 4 GB
 card.
@@ -54,29 +54,16 @@ is what lets the GUI show `backend down` versus `warming` correctly.
 `bridge.py` and `server.py` were merged into `src/server` on `:8004`; there is
 no `:8003` process. The old contact/Telegram/WhatsApp routes were retired.
 
-## 6.4 The startup-warm trap
+## 6.4 Startup warm is backgrounded
 
-This one bit us and is worth writing down.
+Uvicorn binds before the agent is ready. `create_app` schedules
+`state.start_warm()`, which builds the agent in a worker thread and awaits
+`agent.warm()`; `/health` reports `warming`, `agent_loaded`, and `warm_error`.
+A slow model download therefore leaves a live listener the GUI can query
+instead of a silent port. Storing a provider key retries a failed warm.
 
-```python
-@app.on_event("startup")
-async def _warm():        # src/server/__init__.py
-    await agent.warm()
-```
-
-Uvicorn **awaits the lifespan startup hook before it creates the listening
-socket**. So a warm that hangs means no listener at all — not a slow start, a
-silent port.
-
-Observed on 2026-09-23: four backend processes, `nvidia-smi` showing no compute
-process, six HTTPS sockets in `CLOSE_WAIT` against what resolves to a
-HuggingFace CDN, and `:8004` refusing connections. The warm was stuck
-downloading model weights from inside the lifespan hook.
-
-The fix is to bind first and warm second — a background task plus an explicit
-`warming` / `warmed` / `warm_error` state on `/health`, and a bounded warm so a
-hung download cannot wedge startup. **Not implemented yet.** Until it is, a
-hung warm looks exactly like a dead backend to the GUI.
+The previous blocking lifespan warm caused exactly that failure: no socket
+while HuggingFace downloads hung, which looked identical to a dead backend.
 
 ## 6.5 Process hygiene
 
@@ -84,7 +71,7 @@ Model subprocesses (`arecord`, `aplay`, docker clients) die with their parents.
 When in doubt:
 
 ```bash
-ps aux | grep -E 'console_cli|test_toolcall|src.server'
+ps aux | grep -E 'test_toolcall|src.server'
 ```
 
 ## 6.6 See also

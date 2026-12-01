@@ -4,7 +4,7 @@ Stateful MCP sessions for the agent's extra tools, one pool per process.
 contract, dependencies, who calls it: McpSessions opens one persistent
 ClientSession per configured server and binds LangChain tools to those
 sessions (no per-call reconnect); depends only on langchain-mcp-adapters
-plus src.agent.mcp.config; used by console_cli, VoiceAgent, eval lib.
+plus src.agent.mcp.config; used by VoiceAgent, eval lib.
 """
 
 import contextlib

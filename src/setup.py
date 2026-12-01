@@ -4,6 +4,7 @@ Single local setup owner: XDG dirs, config seeds and session stores.
 contract idempotent ensure()/check() for every file the app needs,
 dependencies stdlib + yaml + src.paths + src.app_config + src.agent.store,
 who calls it server get_agent, provider seed and `python -m src.setup`.
+
 """
 
 import argparse
@@ -43,7 +44,6 @@ class VoicertSetup:
         VoicertSetup._file(VoicertPaths.settings_path(), settings, created)
         data = VoicertSetup._dir(VoicertPaths.data_dir(), created)
         VoicertSetup._dir(VoicertPaths.sessions_dir(), created)
-        VoicertSetup._dir(VoicertPaths.tg_dir(), created)
         VoicertSetup._dir(VoicertPaths.memory_dir(), created)
         VoicertSetup._dir(VoicertPaths.tool_outputs_dir(), created)
         if not os.path.isfile(VoicertPaths.db_path()):
@@ -65,7 +65,6 @@ class VoicertSetup:
             VoicertPaths.settings_path(),
             VoicertPaths.data_dir(),
             VoicertPaths.sessions_dir(),
-            VoicertPaths.tg_dir(),
             VoicertPaths.memory_dir(),
             VoicertPaths.tool_outputs_dir(),
             VoicertPaths.db_path(),

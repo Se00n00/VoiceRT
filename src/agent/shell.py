@@ -1,10 +1,10 @@
 """Persistent shell session + background jobs for the terminal harness.
 
-:class:`PersistentShell` keeps ONE ``bash`` process per turn so ``cd``,
-environment variables, and shell functions persist across steps (plain
-``subprocess.run`` per step cannot do that). Commands are framed with a
-unique sentinel line carrying the exit code. On timeout the session is
-respawned so a wedged foreground command cannot pollute later steps.
+:class:`PersistentShell` keeps ONE shell process per turn so ``cd``,
+environment variables, and shell functions persist across steps. Commands
+are framed with a unique sentinel line carrying the exit code. On timeout
+the session is respawned so a wedged foreground command cannot pollute
+later steps.
 
 :class:`JobManager` runs long commands in the background: ``start`` returns
 immediately with a job id, ``poll`` returns new output since the last poll
@@ -15,8 +15,7 @@ No weights, no network. Blocking calls run in threads; wrap with
 ``asyncio.to_thread`` at the LangGraph boundary.
 """
 import os
-import select
-import shlex
+import queue
 import subprocess
 import threading
 import time
@@ -25,46 +24,71 @@ import uuid
 __all__ = ["PersistentShell", "JobManager", "JobInfo"]
 
 
-def _readline(fobj, deadline: float) -> str:
-    """Blocking readline would ignore our deadline on quiet processes.
+def _powershell() -> str:
+    """PowerShell executable name for this host.
 
-    select() first so a silent child (sleep, prompts) cannot wedge us.
-    Returns '' on timeout/EOF (indistinguishable by design: caller treats
-    '' as end-of-stream and respawns / moves on). Leftover bytes past the
-    newline are kept per-fd so no output is ever lost on the happy path.
+    ..
     """
-    fd = fobj.fileno()
-    stash = _LEFTOVER.setdefault(fd, bytearray())
-    with _LEFTOVER_LOCK:
-        if b"\n" in stash:
-            line, _, rest = bytes(stash).partition(b"\n")
-            _LEFTOVER[fd] = bytearray(rest)
-            return (line + b"\n").decode(errors="replace")
-    while time.time() < deadline:
-        try:
-            r, _, _ = select.select([fd], [], [], max(0.0, deadline - time.time()))
-        except Exception:
-            return ""
-        if not r:
-            return ""
-        try:
-            chunk = os.read(fd, 65536)
-        except Exception:
-            return ""
-        if not chunk:
-            return ""
-        with _LEFTOVER_LOCK:
-            stash = _LEFTOVER.setdefault(fd, bytearray())
-            stash.extend(chunk)
-            if b"\n" in stash:
-                line, _, rest = bytes(stash).partition(b"\n")
-                _LEFTOVER[fd] = bytearray(rest)
-                return (line + b"\n").decode(errors="replace")
-    return ""
+    return "powershell.exe"
 
 
-_LEFTOVER: dict[int, bytearray] = {}
-_LEFTOVER_LOCK = threading.Lock()
+def _shell_argv() -> list[str]:
+    """Interactive shell argv for this host.
+
+    ..
+    """
+    if os.name == "nt":
+        return [_powershell(), "-NoLogo", "-NoProfile", "-Command", "-"]
+    return ["bash", "--noprofile", "--norc", "-s"]
+
+
+def _sentinel(token: str, remote_linux: bool = False) -> str:
+    """Sentinel command that echoes the previous command's exit code.
+
+    ..
+    """
+    if os.name == "nt" and not remote_linux:
+        return (
+            f'$__voicert_rc = if ($null -ne $LASTEXITCODE) '
+            f'{{ $LASTEXITCODE }} elseif ($?) {{ 0 }} else {{ 1 }}; '
+            f'Write-Output "__VOICE_{token}_$__voicert_rc __END"'
+        )
+    return f"echo __VOICE_{token}_$? __END"
+
+
+def _prepare(command: str, remote_linux: bool = False) -> str:
+    """Prefix a command with per-command state reset.
+
+    ..
+    """
+    if os.name == "nt" and not remote_linux:
+        return f"$global:LASTEXITCODE = $null\n{command}"
+    return command
+
+
+def _pwd_command(remote_linux: bool = False) -> str:
+    """Command that prints the current directory.
+
+    ..
+    """
+    if os.name == "nt" and not remote_linux:
+        return "(Get-Location).Path"
+    return "pwd"
+
+
+def _job_popen(command: str, cwd: str) -> subprocess.Popen:
+    """Launch one background job through the platform shell.
+
+    ..
+    """
+    if os.name == "nt":
+        return subprocess.Popen(
+            [_powershell(), "-NoLogo", "-NoProfile", "-Command", command],
+            cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, bufsize=1)
+    return subprocess.Popen(
+        command, shell=True, executable="/bin/bash", cwd=cwd,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
 
 
 class JobInfo:
@@ -124,12 +148,8 @@ class JobManager:
             self._seq += 1
             jid = f"job-{self._seq}"
         try:
-            proc = subprocess.Popen(
-                command, shell=True, executable="/bin/bash",
-                cwd=self.cwd, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, bufsize=1)
+            proc = _job_popen(command, self.cwd)
         except Exception as exc:
-            # store a pre-failed job so poll reports the error
             proc = None  # type: ignore
             job = _Job.__new__(_Job)
             job.proc, job.buf, job.offset = proc, [f"error: {exc}\n"], 0
@@ -176,12 +196,14 @@ class JobManager:
 
 
 class PersistentShell:
-    """One bash process reused across steps in a turn.
+    """One shell process reused across steps in a turn.
 
     ``exec`` sends the command plus a sentinel echo, then reads until the
     sentinel. ``cd``/``export``/functions persist. Timeout respawns the
     shell so later steps start clean.
     """
+
+    REMOTE_LINUX = False
 
     def __init__(self, cwd: str = ".", timeout_s: float = 30.0):
         self.cwd = os.path.abspath(cwd or ".")
@@ -189,6 +211,7 @@ class PersistentShell:
         self.jobs = self._make_jobs()
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
+        self._lines: queue.Queue = queue.Queue()
         self._spawn()
 
     def _make_jobs(self) -> "JobManager":
@@ -197,15 +220,24 @@ class PersistentShell:
 
     def _spawn_argv(self) -> tuple[list, str | None]:
         """(argv, cwd) for the session process. Docker overrides argv."""
-        return ["bash", "--noprofile", "--norc", "-s"], self.cwd
+        return _shell_argv(), self.cwd
+
+    def _drain_stdout(self, proc: subprocess.Popen, lines: queue.Queue) -> None:
+        """Feed one process's stdout lines into its queue.
+
+        ..
+        """
+        try:
+            for line in proc.stdout:
+                lines.put(line)
+        except Exception:
+            pass
+        finally:
+            lines.put(None)
 
     def _spawn(self) -> None:
         old, self._proc = self._proc, None
         if old is not None:
-            try:
-                _LEFTOVER.pop(old.stdout.fileno(), None)
-            except Exception:
-                pass
             try:
                 old.kill()
             except Exception:
@@ -214,20 +246,38 @@ class PersistentShell:
         self._proc = subprocess.Popen(
             argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, bufsize=1)
+        self._lines = queue.Queue()
+        threading.Thread(
+            target=self._drain_stdout, args=(self._proc, self._lines),
+            daemon=True).start()
 
-    def _run_once(self, command: str, token: str, deadline: float) -> tuple[str, bool]:
+    def _readline(self, deadline: float) -> str:
+        """Read one line before the deadline; empty on timeout or EOF.
+
+        ..
+        """
+        left = deadline - time.time()
+        if left <= 0:
+            return ""
+        try:
+            line = self._lines.get(timeout=left)
+        except queue.Empty:
+            return ""
+        return "" if line is None else str(line)
+
+    def _run_once(self, command: str, token: str, deadline: float) -> tuple[str, int | bool]:
         assert self._proc is not None and self._proc.stdin is not None
-        self._proc.stdin.write(command + "\n")
-        self._proc.stdin.write(f"echo __VOICE_{token}_$? __END\n")
+        self._proc.stdin.write(
+            _prepare(command, self.REMOTE_LINUX) + "\n")
+        self._proc.stdin.write(_sentinel(token, self.REMOTE_LINUX) + "\n")
         try:
             self._proc.stdin.flush()
         except Exception as exc:
             return f"error: shell write failed: {exc}", False
         out: list[str] = []
         marker = f"__VOICE_{token}_"
-        stdout = self._proc.stdout if self._proc else None
         while time.time() < deadline:
-            line = _readline(stdout, deadline) if stdout else ""
+            line = self._readline(deadline)
             if line == "":
                 break
             if marker in line and "__END" in line:
@@ -253,7 +303,6 @@ class PersistentShell:
             except Exception as exc:
                 return 127, f"error: shell failed: {exc}"
             if rc is False:
-                # timeout or EOF: respawn so the next step is clean
                 try:
                     self._spawn()
                 except Exception:
@@ -274,22 +323,13 @@ class PersistentShell:
                 if self._proc is None or self._proc.poll() is not None:
                     return self.cwd
                 token = uuid.uuid4().hex[:8]
-                self._proc.stdin.write(f"echo __PWD_{token}__; pwd; echo __PWD_{token}__END\n")
-                self._proc.stdin.flush()
-                marker = f"__PWD_{token}__"
-                deadline = time.time() + 5.0
-                capture: list[str] = []
-                while time.time() < deadline:
-                    line = self._proc.stdout.readline() if self._proc.stdout else ""
-                    if line == "":
-                        break
-                    if marker in line and "__END" in line:
-                        break
-                    capture.append(line)
-                # pwd prints between the two markers; take the last line
-                for line in reversed(capture):
+                out, rc = self._run_once(
+                    _pwd_command(self.REMOTE_LINUX), token, time.time() + 5.0)
+                if rc is False:
+                    return self.cwd
+                for line in reversed(out.splitlines()):
                     s = line.strip()
-                    if s and marker not in s:
+                    if s and f"__VOICE_{token}_" not in s:
                         return s
             except Exception:
                 pass
@@ -298,11 +338,6 @@ class PersistentShell:
     def close(self) -> None:
         with self._lock:
             proc, self._proc = self._proc, None
-            if proc is not None:
-                try:
-                    _LEFTOVER.pop(proc.stdout.fileno(), None)
-                except Exception:
-                    pass
         if proc is not None:
             try:
                 proc.kill()
@@ -324,7 +359,6 @@ class PersistentShell:
         except Exception:
             pass
 
-    # context-manager sugar for tests / harness turns
     def __enter__(self) -> "PersistentShell":
         return self
 

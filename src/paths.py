@@ -54,14 +54,6 @@ class VoicertPaths:
         return os.path.join(VoicertPaths.data_dir(), "sessions")
 
     @staticmethod
-    def tg_dir() -> str:
-        """Local Telegram pairing and bot state directory path.
-
-        ..
-        """
-        return os.path.join(VoicertPaths.sessions_dir(), "tg")
-
-    @staticmethod
     def memory_dir() -> str:
         """Local memory directory path.
 

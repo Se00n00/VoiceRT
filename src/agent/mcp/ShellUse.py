@@ -144,9 +144,14 @@ def bash(command: str = "", background: bool = False,
         except Exception:
             pass
     try:
-        p = _sp.run(cmd, shell=True, executable="/bin/bash",
-                    cwd=_workdir(), capture_output=True,
-                    text=True, timeout=30)
+        if _os.name == "nt":
+            p = _sp.run(
+                ["powershell.exe", "-NoLogo", "-NoProfile", "-Command", cmd],
+                cwd=_workdir(), capture_output=True, text=True, timeout=30)
+        else:
+            p = _sp.run(cmd, shell=True, executable="/bin/bash",
+                        cwd=_workdir(), capture_output=True,
+                        text=True, timeout=30)
     except _sp.TimeoutExpired:
         return "timeout after 30s"
     except Exception as exc:

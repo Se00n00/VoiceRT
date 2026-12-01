@@ -6,7 +6,10 @@ Used by: src.server.routes.system.
 """
 
 import asyncio
+import os
 import time
+
+import psutil
 
 from .. import state
 from ..state import (
@@ -18,6 +21,7 @@ from ..state import (
     get_brain_mode,
     switch_brain_mode,
     switch_model,
+    visible_profiles,
 )
 
 
@@ -51,16 +55,28 @@ def _vram() -> dict:
 
 
 def _ram_cpu() -> dict:
-    """RAM, CPU load and CPU utilisation sampled from /proc.
+    """RAM, CPU load and CPU utilisation for the active platform.
 
     ..
     """
     total_mb, avail_mb, percent, load, count = 0, 0, 0, [], 0
-    try:
-        import os as _os
-        count = int(_os.cpu_count() or 0)
+    if os.name == "nt":
         try:
-            load = [round(float(v), 2) for v in _os.getloadavg()]
+            vm = psutil.virtual_memory()
+            total_mb = round(vm.total / 1048576)
+            avail_mb = round(vm.available / 1048576)
+            used_mb = max(0, total_mb - avail_mb)
+            percent = round(psutil.cpu_percent(interval=0.1))
+            count = int(psutil.cpu_count() or os.cpu_count() or 0)
+            return {"total_mb": total_mb, "used_mb": used_mb,
+                    "available_mb": avail_mb, "percent": percent,
+                    "load": load, "count": count}
+        except Exception:
+            pass
+    try:
+        count = int(os.cpu_count() or 0)
+        try:
+            load = [round(float(v), 2) for v in os.getloadavg()]
         except Exception:
             load = []
         meminfo: dict = {}
@@ -169,7 +185,7 @@ def _health_payload() -> dict:
         missing = list(getattr(state._agent, "missing", []) or [])
     except Exception:
         missing = []
-    return {"agent_loaded": loaded, "missing": missing}
+    return {"agent_loaded": loaded, "missing": missing, **state.warm_status()}
 
 
 def _context_payload(agent, sid: str) -> dict:
@@ -230,7 +246,7 @@ def model_info() -> dict:
     """
     cur = _current_model.get("name")
     avail = []
-    for key, p in MODEL_PROFILES.items():
+    for key, p in visible_profiles().items():
         avail.append({"name": key, "label": p["label"], "backend": p["backend"],
                       "model": str(p.get("model", "") or ""),
                       "desc": p["desc"], "ready": bool(p.get("ready")),
@@ -274,7 +290,7 @@ async def metrics(sid: str = "") -> dict:
 
     ..
     """
-    agent = get_agent()
+    agent = await asyncio.to_thread(get_agent)
     vram, ram = await asyncio.gather(
         asyncio.to_thread(_vram),
         asyncio.to_thread(_ram_cpu),

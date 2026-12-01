@@ -1,0 +1,191 @@
+"""Build the relocatable Python backend bundle consumed by Tauri.
+
+Installs runtime wheels into ``backend-dist/site-packages``, copies ``src``
+and ``engine`` next to a fetched CPython, and verifies the imports.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from fetch_python import PythonRuntime
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DEST = ROOT / "src" / "tauri" / "src-tauri" / "backend-dist"
+REQUIREMENTS = Path(__file__).with_name("requirements-runtime.txt")
+IGNORE = shutil.ignore_patterns(
+    "__pycache__", "*.pyc", "*.pyo", "tauri", "node_modules", "target")
+HOST_TARGET = "windows" if os.name == "nt" else "linux"
+
+
+class BackendBundle:
+    """One backend-dist build for a target platform."""
+
+    def __init__(self, target: str, dest: Path, python: str = "",
+                 force: bool = False, skip_python: bool = False,
+                 skip_deps: bool = False, verify: bool = True,
+                 clean: bool = False) -> None:
+        self.target = str(target or HOST_TARGET).strip().lower()
+        self.dest = Path(dest).resolve()
+        self.python = str(python or "").strip()
+        self.force = bool(force)
+        self.skip_python = bool(skip_python)
+        self.skip_deps = bool(skip_deps)
+        self.verify_enabled = bool(verify)
+        self.clean = bool(clean)
+
+    def _check_host(self) -> None:
+        """Refuse a native build for the wrong host platform.
+
+        ..
+        """
+        if self.target == HOST_TARGET:
+            return
+        if self.skip_python and self.skip_deps:
+            return
+        raise SystemExit(
+            f"target {self.target} must be built on a {self.target} host")
+
+    def interpreter(self) -> Path:
+        """Resolve the bundled or supplied Python executable.
+
+        ..
+        """
+        if self.python:
+            path = Path(self.python).resolve()
+            if not path.is_file():
+                raise SystemExit(f"python not found: {path}")
+            return path
+        if self.skip_python:
+            name = "python.exe" if self.target == "windows" else "python3"
+            path = (self.dest / "python" / name
+                    if self.target == "windows"
+                    else self.dest / "python" / "bin" / name)
+            if not path.is_file():
+                raise SystemExit(f"bundled python not found: {path}")
+            return path
+        runtime = PythonRuntime(
+            self.target, self.dest, force=self.force)
+        return runtime.ensure()
+
+    def install_deps(self, python: Path) -> None:
+        """Install runtime wheels into the bundle's site-packages.
+
+        ..
+        """
+        uv = shutil.which("uv")
+        if not uv:
+            raise SystemExit("uv not found on PATH")
+        site = self.dest / "site-packages"
+        site.mkdir(parents=True, exist_ok=True)
+        cmd = [
+            uv, "pip", "install",
+            "--python", str(python),
+            "--target", str(site),
+            "--link-mode", "copy",
+            "--index-url", "https://download.pytorch.org/whl/cpu",
+            "--extra-index-url", "https://pypi.org/simple",
+            "--index-strategy", "unsafe-best-match",
+            "-r", str(REQUIREMENTS),
+        ]
+        print("+", " ".join(cmd), flush=True)
+        subprocess.run(cmd, check=True)
+
+    def copy_code(self) -> None:
+        """Copy the runtime source tree into the bundle.
+
+        ..
+        """
+        self.dest.mkdir(parents=True, exist_ok=True)
+        for name in ("src", "engine"):
+            source = ROOT / name
+            target = self.dest / name
+            if target.exists():
+                shutil.rmtree(target)
+            shutil.copytree(source, target, ignore=IGNORE)
+
+    def version(self) -> str:
+        """Describe the checked-out revision for the bundle stamp.
+
+        ..
+        """
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(ROOT), "describe", "--tags", "--always",
+                 "--dirty"],
+                capture_output=True, text=True, timeout=10)
+            if result.returncode == 0:
+                return result.stdout.strip() or "dev"
+        except Exception:
+            pass
+        return "dev"
+
+    def verify(self, python: Path) -> None:
+        """Import the critical backend modules from the bundle.
+
+        ..
+        """
+        site = self.dest / "site-packages"
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join([str(self.dest), str(site)])
+        code = (
+            "import fastapi, uvicorn, torch, transformers, soundfile; "
+            "print('backend imports ok')"
+        )
+        subprocess.run([str(python), "-c", code], cwd=self.dest,
+                       env=env, check=True)
+
+    def build(self) -> Path:
+        """Run the full bundle build and return the bundle or interpreter.
+
+        ..
+        """
+        self._check_host()
+        if self.clean and self.dest.exists():
+            shutil.rmtree(self.dest)
+        python = None
+        if not (self.skip_python and self.skip_deps):
+            python = self.interpreter()
+        if python is not None and not self.skip_deps:
+            self.install_deps(python)
+        self.copy_code()
+        (self.dest / "VERSION").write_text(self.version() + "\n",
+                                           encoding="utf-8")
+        if python is not None and self.verify_enabled:
+            self.verify(python)
+        print(f"backend bundle: {self.dest}")
+        if python is not None:
+            print(f"python: {python}")
+        return python or self.dest
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Build the backend bundle from the command line.
+
+    ..
+    """
+    parser = argparse.ArgumentParser(description="build backend-dist")
+    parser.add_argument("--target", default=HOST_TARGET,
+                        choices=("linux", "windows"))
+    parser.add_argument("--dest", default=str(DEFAULT_DEST))
+    parser.add_argument("--python", default="")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--clean", action="store_true")
+    parser.add_argument("--skip-python", action="store_true")
+    parser.add_argument("--skip-deps", action="store_true")
+    parser.add_argument("--no-verify", action="store_true")
+    args = parser.parse_args(argv)
+    bundle = BackendBundle(
+        args.target, Path(args.dest), python=args.python,
+        force=args.force, skip_python=args.skip_python,
+        skip_deps=args.skip_deps, verify=not args.no_verify,
+        clean=args.clean)
+    bundle.build()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

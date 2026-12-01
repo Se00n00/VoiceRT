@@ -8,7 +8,7 @@ and chat_text flattens replies; defaults live in
 ~/.config/voicert/models.yaml seeded on first start and edited via
 save_model, keys via save_key into .env; depends on langchain provider
 packages, python-dotenv and src.agent.keystore + src.app_config; used
-by console_cli, VoiceAgent, eval instead of branching inline.
+by VoiceAgent, eval instead of branching inline.
 """
 
 import os

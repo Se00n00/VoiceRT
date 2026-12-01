@@ -325,6 +325,8 @@ class DockerShell(PersistentShell):
     ops keep working on the bind-mounted tree.
     """
 
+    REMOTE_LINUX = True
+
     def __init__(self, sandbox: DockerSandbox, timeout_s: float = 30.0):
         self.sandbox = sandbox
         self.box_cwd = BOX_DIR

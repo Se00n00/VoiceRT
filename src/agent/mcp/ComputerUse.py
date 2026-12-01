@@ -22,6 +22,7 @@ Missing pieces return ``error: ...`` strings naming the install
 exception — the agent loop recovers and the operator knows what to add.
 Same trust level as shell execution: for local use only.
 """
+import ctypes as _ctypes
 import importlib.util as _util
 import os as _os
 import shutil as _shutil
@@ -44,12 +45,65 @@ _MISSING_GUI = ("error: no GUI backend (install pyautogui via pip, or "
 
 
 def _have_display() -> bool:
-    """Display present (X11 or Wayland variables set).
+    """Display present (Windows desktop, X11, or Wayland).
 
     ..
     """
+    if _os.name == "nt":
+        return True
     return bool((_os.environ.get("DISPLAY", "") or "").strip()
                 or (_os.environ.get("WAYLAND_DISPLAY", "") or "").strip())
+
+
+def _pygetwindow():
+    """pygetwindow module or None (import guard, Windows window backend).
+
+    ..
+    """
+    try:
+        import pygetwindow as gw
+        return gw
+    except Exception:
+        return None
+
+
+def _win_foreground() -> tuple[str, str]:
+    """Windows foreground window id and title via user32.
+
+    ..
+    """
+    user32 = _ctypes.windll.user32
+    hwnd = user32.GetForegroundWindow()
+    length = user32.GetWindowTextLengthW(hwnd)
+    buf = _ctypes.create_unicode_buffer(length + 1)
+    user32.GetWindowTextW(hwnd, buf, length + 1)
+    return str(hwnd), buf.value
+
+
+def _win_titles(limit: int) -> list[str]:
+    """Visible top-level Windows titles via EnumWindows.
+
+    ..
+    """
+    user32 = _ctypes.windll.user32
+    rows: list[str] = []
+
+    @_ctypes.WINFUNCTYPE(_ctypes.c_bool, _ctypes.c_void_p, _ctypes.c_void_p)
+    def _cb(hwnd, _lparam):
+        if len(rows) >= limit:
+            return False
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return True
+        buf = _ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buf, length + 1)
+        rows.append(f"{hwnd} {buf.value}")
+        return True
+
+    user32.EnumWindows(_cb, 0)
+    return rows
 
 
 def _to_int(value) -> int | None:
@@ -101,6 +155,8 @@ def _screenshot_which() -> str:
     Pure probes (package spec, PATH, display vars) — no attempt made.
     ..
     """
+    if _os.name == "nt" and _util.find_spec("PIL") is not None:
+        return "pil"
     if _os.environ.get("DISPLAY", "").strip() \
             and _util.find_spec("PIL") is not None:
         return "pil"
@@ -278,6 +334,14 @@ def get_active_window() -> str:
     try:
         if not _have_display():
             return "error: no display (DISPLAY/WAYLAND_DISPLAY unset)"
+        if _os.name == "nt":
+            gw = _pygetwindow()
+            if gw is not None:
+                win = gw.getActiveWindow()
+                if win is not None:
+                    return f"id=? pid=? name={win.title}"
+            hwnd, title = _win_foreground()
+            return f"id={hwnd} pid=? name={title}"
         ok, wid = _run(["xdotool", "getactivewindow"])
         if not ok:
             if "not installed" in wid:
@@ -300,6 +364,9 @@ def list_windows(limit: int = 50) -> str:
             return "error: no display (DISPLAY/WAYLAND_DISPLAY unset)"
         lim = _to_int(limit)
         lim = max(1, min(lim, 200)) if lim is not None else 50
+        if _os.name == "nt":
+            rows = _win_titles(lim)
+            return "\n".join(rows) or "(no windows)"
         if _shutil.which("wmctrl"):
             ok, out = _run(["wmctrl", "-l"])
             if ok:
@@ -332,12 +399,21 @@ def open_app(name: str, args: str = "") -> str:
         if not exe:
             return "error: empty app name"
         target = _shutil.which(exe) or exe
+        if _os.name == "nt" and not target.lower().endswith(".exe"):
+            found = _shutil.which(target + ".exe")
+            if found:
+                target = found
         if not (_os.path.isfile(target) and _os.access(target, _os.X_OK)):
             return (f"error: app not found: {exe!r} "
                     f"(not on PATH; pass a full executable path)")
         cmd = [target] + [a for a in str(args or "").split() if a]
-        p = _sp.Popen(cmd, stdin=_sp.DEVNULL, stdout=_sp.DEVNULL,
-                      stderr=_sp.DEVNULL, start_new_session=True)
+        if _os.name == "nt":
+            flags = 0x00000008 | 0x00000200
+            p = _sp.Popen(cmd, stdin=_sp.DEVNULL, stdout=_sp.DEVNULL,
+                          stderr=_sp.DEVNULL, creationflags=flags)
+        else:
+            p = _sp.Popen(cmd, stdin=_sp.DEVNULL, stdout=_sp.DEVNULL,
+                          stderr=_sp.DEVNULL, start_new_session=True)
         return f"started {exe} (pid {p.pid})"
     except Exception as exc:
         return f"error: launch failed ({exc})"[:300]
