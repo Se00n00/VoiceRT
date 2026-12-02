@@ -60,13 +60,13 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 ```
 ─── 01 ~  / HIGH LEVEL ARCHITECTURE ─────────────────────────────────────────────────────────────────
 
-        ┌──────────────┐   ┌─────────────────────┐   ┌───────────────────┐   ┌───────────────┐
-  wav |>  |    VAD     | |> |       STT)         | |> |     TINY LLM     | |> |     TTS)     | |> wav
-        └──────────────┘   └─────────────────────┘   └───────────────────┘   └───────────────┘
-                                                         -| ROUTER |-
-                                                  ┌───────────────────────────┐
-                                                   |  BONSAI AGENT HARNESS   |
-                                                  └───────────────────────────┘
+        ┌──────────────┐   ┌─────────────────────┐   ┌───────────────┐   ┌──────────────┐
+  wav |>  |    VAD     | |> |       STT)         | |> |   TINY LLM   | |> |     TTS     | |> wav
+        └──────────────┘   └─────────────────────┘   └───────────────┘   └──────────────┘
+                                                       -| ROUTER |-
+                                              ┌───────────────────────────┐
+                                               |  BONSAI AGENT HARNESS   |
+                                              └───────────────────────────┘
 
 
 
@@ -95,10 +95,10 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
                 gemma → functiongemma         ┌──────────────┐
                 → toolcall-dict → terminal    │ DENY  fork   │
                 → xml                         │ bomb rm -rf /│
-                                             ├──────────────┤
-                edit = ANCHORED replace      │ CONFIRM sudo │
-                fails if anchor missing      │ rm docker ssh│
-                                             └──────────────┘
+                                              ├──────────────┤
+                 edit = ANCHORED replace      │ CONFIRM sudo │
+                 fails if anchor missing      │ rm docker ssh│
+                                              └──────────────┘
   router: bge-small-en-v1.5 embeds the request, top-k=5 ops + deps, ContextVar → prompt
   MCP: the same 28 tools over stdio, merged into one tag-filtered tool pool
 
