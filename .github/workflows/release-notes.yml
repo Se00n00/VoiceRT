@@ -1,0 +1,38 @@
+name: release-notes
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/CHANGELOG.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update release body from changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+' docs/CHANGELOG.md)
+          tag="v$version"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag is not published yet; nothing to sync"
+            exit 0
+          fi
+          awk -v ver="$version" '
+            index($0, "## [" ver "]") == 1 { inside=1; next }
+            inside && /^## \[/ { inside=0 }
+            inside { print }
+          ' docs/CHANGELOG.md > release-body.md
+          {
+            echo ""
+            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${tag}"
+          } >> release-body.md
+          gh release edit "$tag" --notes-file release-body.md

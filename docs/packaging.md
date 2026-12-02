@@ -49,11 +49,36 @@ Tauri bundles `backend-dist` as a resource. On launch the Rust shell spawns
 `VOICERT_ENABLE_BONSAI=0`, points `HF_HOME` at app data, and stops the child
 when the app exits. Logs go to `<app data>/logs/backend.log`.
 
+## Version bump
+
+The version is duplicated in four places; change them together:
+
+| File | Field |
+|---|---|
+| `src/tauri/src-tauri/tauri.conf.json` | `version` — drives installer filenames |
+| `src/tauri/package.json` | `version` — `npm version X --no-git-tag-version` in `src/tauri` also updates `package-lock.json` |
+| `src/tauri/src-tauri/Cargo.toml` | `[package] version` — `Cargo.lock` follows on the next `cargo check` |
+| `pyproject.toml` | `[project] version` |
+
+Then add the release to `docs/CHANGELOG.md`, commit, tag `vX.Y.Z` (the tag
+must match `tauri.conf.json`), and push the tag. Tags are immutable: never
+move one, bump the version instead. Build after tagging; the bundled
+`VERSION` stamp is `git describe` at build time.
+
+## Changelog and release notes
+
+`docs/CHANGELOG.md` is the curated, versioned record; the README carries only
+the current release. Put the changelog entry in the same commit as the version
+bump. The tag build checks that the top section matches the tag and uses it as
+the GitHub release body; `.github/workflows/release-notes.yml` re-syncs a
+published release when its section changes on `main`.
+
 ## CI
 
 `.github/workflows/release.yml` builds the Linux `.deb` and Windows `.exe` on
 native runners for tags and manual runs. Windows installers cannot be built on
-the Linux host; use the workflow or a Windows machine.
+the Linux host; use the workflow or a Windows machine. Only a tag push runs
+the `release` job that publishes the assets; manual runs stop at artifacts.
 
 ## First run
 

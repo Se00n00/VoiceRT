@@ -72,16 +72,37 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
+      - name: Build release body from changelog
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 -oP '^## \[\K[0-9]+\.[0-9]+\.[0-9]+' docs/CHANGELOG.md)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "docs/CHANGELOG.md top version $version does not match tag $tag" >&2
+            exit 1
+          fi
+          awk -v ver="$version" '
+            index($0, "## [" ver "]") == 1 { inside=1; next }
+            inside && /^## \[/ { inside=0 }
+            inside { print }
+          ' docs/CHANGELOG.md > release-body.md
+          {
+            echo ""
+            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}"
+          } >> release-body.md
+
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: VoiceRT ${{ github.ref_name }}
-          generate_release_notes: true
+          body_path: release-body.md
           files: |
             dist/*.deb
             dist/*.exe

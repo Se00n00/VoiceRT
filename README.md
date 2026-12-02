@@ -43,6 +43,13 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 | 06 | [Processes](docs/architecture/06-processes.md) | backend endpoints, startup-warm trap |
 | 07 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
 | — | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
+| — | [Changelog](docs/CHANGELOG.md) | current release, version bump order |
+
+### Changelog
+
+**0.1.0** (2026-12-02) — first public release. Linux `.deb` and Windows
+`.exe` installers with a bundled CPython backend and spaCy model, and a
+backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ---
 
