@@ -5,21 +5,18 @@
 <img src="docs/app.png" alt="VoiceRT desktop app">
 
 <p align="center">
-  <a href="https://se00n00.github.io/Personal-Blog/article/d04e66e7-caba-4155-bd6a">
-    <img src="https://img.shields.io/badge/Release Blog-2D65D6?style=for-the-badge&logo=linkedin&logoColor=white" alt="Blog" />
-  </a>
-  <a href="https://x.com/Se00n001">
-    <img src="https://img.shields.io/badge/X%2FTwitter-000000?style=for-the-badge&logo=x&logoColor=white" alt="Twitter" />
-  </a>
-  <a href="docs/README.md">
-    <img src="https://img.shields.io/badge/Documentations-4B8BBE?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Docs" />
-  </a>
-  <a href="https://github.com/Se00n00/VoiceRT/releases">
-    <img src="https://img.shields.io/github/v/release/Se00n00/VoiceRT?style=for-the-badge&logo=github&logoColor=white&color=6E40C9" alt="Release" />
-  </a>
-  <a href="docs/guide.md">
-    <img src="https://img.shields.io/badge/Usage Guide-2EA44F?style=for-the-badge&logo=bookstack&logoColor=white" alt="Usage" />
-  </a>
+<a href="https://x.com/Se00n001">
+  <img src="https://img.shields.io/badge/X%2FTwitter-000000?style=flat&logo=x&logoColor=white" alt="Twitter">
+</a>
+<a href="docs/README.md">
+  <img src="https://img.shields.io/badge/Documentations-FF6F00?style=flat&logo=readthedocs&logoColor=white" alt="Docs">
+</a>
+<a href="https://github.com/Se00n00/VoiceRT/releases">
+  <img src="https://img.shields.io/badge/Release-8E24AA?style=flat&logo=github&logoColor=white" alt="Release">
+</a>
+<a href="docs/guide.md">
+  <img src="https://img.shields.io/badge/Usage%20Guide-00897B?style=flat&logo=bookstack&logoColor=white" alt="Usage">
+</a>
 </p>
 
 ___
