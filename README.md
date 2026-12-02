@@ -1,4 +1,4 @@
-<img src="VoiceRT.png">
+<img src="docs/misc/VoiceRT.png">
 
 ---
 
@@ -33,7 +33,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 | # | Part | |
 |---|---|---|
 | — | [Architecture](docs/architecture/README.md) | diagrams, legs, engine, kernels |
-| 00 | [ARCHITECTURE](ARCHITECTURE.md) | system design, contracts, dependency rules |
+| 00 | [ARCHITECTURE](docs/misc/ARCHITECTURE.md) | system design, contracts, dependency rules |
 | 01 | [Agent](docs/architecture/01-agent.md) | warm order, turn loop, budgets |
 | 02 | [Tools](docs/architecture/02-tools.md) | parsers, router, deny policy |
 | — | [Tool catalog](docs/tools.md) | every tool, params, tag groups, MCP config |

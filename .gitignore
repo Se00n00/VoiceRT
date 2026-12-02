@@ -47,6 +47,7 @@ PLAN.md
 
 # test suites run locally, not versioned
 tests/
+test.py
 
 # voice-agent JSON session memory (legacy runtime state, now XDG data dir)
 sessions/

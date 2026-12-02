@@ -1,7 +1,7 @@
 # Architecture (legacy single-file)
 
 > **Legacy:** the narrative predates the one-backend/deep-agent refactor. See
-> the root `ARCHITECTURE.md` for the current map; paths and ports below are
+> `docs/misc/ARCHITECTURE.md` for the current map; paths and ports below are
 > updated, but the flow is historical.
 
 Complete technical architecture of `voice-pipeline`: every component, every

@@ -1,7 +1,7 @@
 # ARCHITECTURE — entities and how they work
 
 > **Historical:** this entity map predates the single `:8004` backend and the
-> deep-agent harness. See the root `ARCHITECTURE.md` for the current design.
+> deep-agent harness. See `docs/misc/ARCHITECTURE.md` for the current design.
 
 Start here. The part files below it (`architecture/01–08`) hold the
 file-and-line detail; this page is the map: every entity, what it owns,

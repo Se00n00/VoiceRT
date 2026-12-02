@@ -255,6 +255,10 @@ voice-pipeline/
 │   ├── README.md            # docs index
 │   ├── ARCHITECTURE.md      # architecture notes
 │   ├── architecture.md      # legacy single-file arch
+│   ├── misc/
+│   │   ├── ARCHITECTURE.md  # current architecture
+│   │   ├── MODEL.md         # model notes
+│   │   └── VoiceRT.png      # README banner
 │   ├── plans/
 │   │   └── gpu-memory-guard.md  # VRAM guard plan
 │   └── architecture/
@@ -269,7 +273,6 @@ voice-pipeline/
 ├── sessions/                # legacy local state (now ~/.local/share/voicert)
 ├── third_party/             # vendored deps
 ├── test.py                  # smoke test
-├── MODEL.md                 # model notes
 ├── PLAN.md                  # plan notes
 ├── COMPLETE.md              # completion notes
 ├── AGENTS.md                # agent instructions
@@ -294,7 +297,7 @@ Models in this project:
 
 > The front/worker split below is retired. The current harness lives in
 > `src/agent/long_running/agent.py`: one planner acts directly or hands steps to
-> tag-narrowed specialists. See the root `ARCHITECTURE.md`.
+> tag-narrowed specialists. See `docs/misc/ARCHITECTURE.md`.
 
 `src.server` ran **delegation on by default**. A small
 front model (Qwen3-0.6B) owns the conversation and is given **no tools at

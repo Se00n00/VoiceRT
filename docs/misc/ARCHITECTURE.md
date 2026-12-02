@@ -141,7 +141,7 @@ concurrent voice sessions on 4GB VRAM.
 ## 7. Flagged architectural problems (not fixed)
 
 Legacy docs (`docs/architecture.md`, `docs/ARCHITECTURE.md`) are labeled
-historical; the root `ARCHITECTURE.md` is current.
+historical; this file is current.
 
 1. **Orphaned modules**: `src/agent/delegate.py`,
    `src/agent/prompts/delegate.py`, `configs/delegate.yaml` have no
