@@ -5,8 +5,6 @@ policy gates in front of execution.
 
 ## 2.1 The tools
 
-Full standalone catalog: [tools.md](../tools.md).
-
 The long-running agent's tools come from three places:
 
 | Source | Tools | Where |
@@ -21,14 +19,17 @@ derive each JSON-Schema spec from the category function's docstring and
 signature; `src/agent/mcp/mcp.py` registers the same functions over MCP, so the
 two cannot drift. `TERMINAL_TOOLS` and `ALL_TOOL_DEFS` are the same list.
 
+The functions are sync and total: they never raise, and failures come back as
+an `error: ...` string.
+
 ### ShellUse — 10
 
 | Tool | Params | Notes |
 |---|---|---|
 | `bash` | `command`, `background?`, `job_id?` | blocking shell by default; `background=true` returns a job id, `job_id` polls it |
-| `python_exec` | `code`, `timeout?` (30) | in the turn container when sandboxed |
-| `read` | `path`, `offset?` (1), `limit?` (100), `max_chars?` | 1-based line window |
-| `write` | `path`, `content`, `make_parents?` | create or overwrite |
+| `python_exec` | `code`, `timeout?` (30) | runs in the turn container when sandboxed |
+| `read` | `path`, `offset?` (1), `limit?` (100), `max_chars?` (12000) | 1-based line window |
+| `write` | `path`, `content`, `make_parents?` (True) | create or overwrite |
 | `edit` | `path`, `old_string`, `new_string`, `replace_all?` | exact replace; fails when `old_string` is absent |
 | `list` | `path?` (`.`), `show_hidden?`, `limit?` (200) | dirs first |
 | `glob` | `pattern`, `path?` (`.`), `limit?` (50) | recursive file-name search |
@@ -40,22 +41,22 @@ two cannot drift. `TERMINAL_TOOLS` and `ALL_TOOL_DEFS` are the same list.
 
 | Tool | Params | Notes |
 |---|---|---|
-| `webfetch` | `url`, `max_chars?` (6000) | one http(s) page as text |
-| `websearch` | `query`, `count?` (5) | titles/URLs/snippets |
-| `open_url` | `url` | OS default browser |
-| `browser_click` | `url`, `selector`, `timeout?`, `headless?` | Playwright, CSS selector |
+| `webfetch` | `url`, `max_chars?` (6000) | one http(s) page as stripped text |
+| `websearch` | `query`, `count?` (5) | titles, URLs, snippets |
+| `open_url` | `url` | OS default browser, detached |
+| `browser_click` | `url`, `selector`, `timeout?` (15), `headless?` (True) | Playwright, CSS selector |
 | `browser_type` | `url`, `selector`, `text`, `submit?`, `timeout?`, `headless?` | optionally presses Enter |
-| `browser_scroll` | `url`, `direction?`, `pixels?`, `timeout?`, `headless?` | reports the page after |
-| `download_file` | `url`, `dest`, `max_bytes?`, `timeout?` | http(s) to disk |
+| `browser_scroll` | `url`, `direction?` (`down`), `pixels?` (800), `timeout?`, `headless?` | reports the page after |
+| `download_file` | `url`, `dest`, `max_bytes?` (50 MB), `timeout?` (60) | http(s) to disk |
 
 ### ComputerUse — 8
 
 | Tool | Params | Notes |
 |---|---|---|
 | `screenshot` | `path?` | PNG of the screen |
-| `click` | `x`, `y`, `button?` | left/right |
-| `type_text` | `text`, `interval?` | into the focused window |
-| `press_key` | `key` | single key or `+` combo |
+| `click` | `x`, `y`, `button?` (`left`) | screen coordinates |
+| `type_text` | `text`, `interval?` (0.0) | into the focused window |
+| `press_key` | `key` | single key or `+` combo (`ctrl+alt+t`) |
 | `scroll` | `clicks`, `x?`, `y?` | positive up, negative down |
 | `get_active_window` | — | id/pid/name |
 | `list_windows` | `limit?` (50) | visible windows |
@@ -68,6 +69,17 @@ two cannot drift. `TERMINAL_TOOLS` and `ALL_TOOL_DEFS` are the same list.
 | `task` | `action?` (`list`), `id?`, `command?` | background job launch/poll/list (not the handoff tool) |
 | `question` | `action?` (`pending`), `id?`, `question?`, `options?`, `answer?` | clarification queue |
 | `skill` | `name?` | load a `SKILL.md`; blank lists installed |
+
+### Skill lookup
+
+`skill(name)` scans, in order:
+
+1. `<repo>/skills/<name>/SKILL.md`
+2. `$VOICE_WORKDIR/skills/<name>/SKILL.md`
+3. `~/.config/opencode/skills/<name>/SKILL.md`
+
+A blank name lists what is installed. Note: `src/setup.py` seeds
+`~/.config/voicert/skills`, which the loader above does not scan yet.
 
 ### Deepagents built-ins
 
@@ -198,14 +210,16 @@ A blocked or cancelled call comes back as an observation string starting with
 `src/agent/mcp/config.py` resolves servers in this order (`config.py:1-128`):
 
 ```
-explicit path → $MCP_CONFIG → configs/mcp_servers.yaml → server_connection()
+explicit path → $MCP_CONFIG → ~/.config/voicert/mcp.yaml → bundled voice-tools fallback
 ```
 
 The fallback builds a stdio connection to `python -m src.agent.mcp.mcp`
 with cwd at repo root and a merged `PYTHONPATH` (`config.py:45-57`).
-`_remote_connection` handles `http(s)` transports (`config.py:86-91`).
-`load_connections` returns `(connections, tool_name_prefix)` so multiple
-servers can expose the same tool name without collision (`config.py:94-128`).
+Secrets travel via environment only; per-server `env:` merges over the
+process environment. `_remote_connection` handles `http(s)` transports
+(`config.py:86-91`). `load_connections` returns `(connections,
+tool_name_prefix)` so multiple servers can expose the same tool name without
+collision (`config.py:94-128`).
 
 `load_extra_tools` (`src/agent/mcp/client.py:38`) merges discovered tools into
 the agent alongside the native ops.
@@ -226,7 +240,18 @@ spells out the rules that matter:
 That last rule exists because the eval runs kept finding models looping on
 identical tool calls.
 
-## 2.7 See also
+## 2.7 Adding a tool
+
+1. Implement it in the matching category module and add the name to its
+   `__all__` (`ShellUse`, `BrowserUse`, `ComputerUse`, `PlanningTools`).
+2. Add its tags to `TOOL_TAGS` in `src/agent/mcp/specs.py`.
+3. Register it with `app.add_tool(...)` in `src/agent/mcp/mcp.py`.
+4. Add a `ROUTING_BLURBS` entry in `src/agent/tool_router.py` if the semantic
+   router should surface it.
+
+No hand-written JSON-Schema: the spec is derived from the signature.
+
+## 2.8 See also
 
 - [01-agent.md](01-agent.md) — who calls these
 - [03-memory.md](03-memory.md) — what a call returns into

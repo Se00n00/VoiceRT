@@ -1,162 +1,217 @@
-# ARCHITECTURE — entities and how they work
+# ARCHITECTURE — VoiceRT voice-pipeline (single file)
 
-> **Historical:** this entity map predates the single `:8004` backend and the
-> deep-agent harness. See `docs/misc/ARCHITECTURE.md` for the current design.
+System design, component contracts, and dependency rules. DOCUMENTS
+the current code — nothing here is a proposal unless labeled
+**PROPOSAL**. No application code was modified to write this.
 
-Start here. The part files below it (`architecture/01–08`) hold the
-file-and-line detail; this page is the map: every entity, what it owns,
-and how a voice turn flows through them.
+## 1. System purpose and scope
 
-> The Mermaid blocks below render on GitHub but not in Zed's preview,
-> so each one is followed by a plain-ASCII twin that renders anywhere.
+VoiceRT is a local-first voice agent: microphone audio in, spoken
+audio out, with a tool-using agent in the middle. One 4GB laptop GPU
+runs the whole stack (measured: 551ms fast-path turn end-to-end).
+Cloud chat models are supported as backends, but the default path is
+fully local: no audio or text leaves the machine.
 
-```mermaid
-flowchart TD
-    User["User: speaks, types, interrupts"]
-    VoiceAgent["VoiceAgent: warm, run_text, call, locks, confirm gate"]
-    VadModel["VadModel: segments, active"]
-    SttModel["SttModel: transcribe, partial"]
-    FrontBrain["FrontBrain Qwen3-0.6B: escalate, chat, no tools"]
-    WorkerAgent["WorkerAgent Bonsai 27B: delegate, tools, memory"]
-    LocalChatModel["LocalChatModel: prompt, stream"]
-    TtsModel["TtsModel: speak, voices"]
-    ToolRouter["ToolRouter: shortlist, policy"]
-    Memory["Memory: recall, consolidate"]
-    Sessions["Sessions: history, titles"]
-    Bridge["Backend 8004: runText, confirm, talk/offer"]
-    GUI["GUI: render, playback"]
-    User -->|text audio cancel| VoiceAgent
-    VoiceAgent -->|speech spans| VadModel
-    VoiceAgent -->|transcript| SttModel
-    VoiceAgent -->|route chat delegate| FrontBrain
-    VoiceAgent -->|delegated task| WorkerAgent
-    WorkerAgent -->|tokens| LocalChatModel
-    WorkerAgent -->|allowed ops| ToolRouter
-    WorkerAgent -->|recall consolidate| Memory
-    VoiceAgent -->|remember turn| Sessions
-    VoiceAgent -->|speak replies| TtsModel
-    TtsModel -->|audio| User
-    Bridge -->|run_text confirm| VoiceAgent
-    GUI -->|turns over WS| Bridge
-```
+In scope: entry points, server, agent harness, voice pipeline, model
+legs, engine helpers, eval/benchmark harnesses, desktop client.
+Out of scope: weight training, dataset curation, the Tauri Rust
+shell internals.
 
-ASCII twin (same entities, same edges):
-
-```
-User ──text/audio/cancel──▶ VoiceAgent ──speech spans──▶ VadModel
-   ▲                            │  transcript            (Silero)
-   │                            ▼
-   │                     ┌──────────────┐
-   │                     │ SttModel     │──partials while speaking
-   │                     │ (Whisper)    │  (prefill the LLM cache)
-   │                     └──────┬───────┘
-   │                            │ route?
-   │              ┌─────────────┴──────────────┐
-   │              ▼                            ▼
-   │     FrontBrain (Qwen3-0.6B)      WorkerAgent (Bonsai 27B)
-   │     YES/NO + short chat          tools + router + memory
-   │     zero tools                   confirm-gated
-   │              │                            │
-   │              │   ┌────────────────────────┘
-   │              ▼   ▼
-   │     LocalChatModel (prompt + parse + tokens)
-   │                            │
-VoiceAgent ◀── remember_turn ───┤
-   │                            ▼
-   │                     TtsModel (Kokoro, per sentence)
-   │                            │ audio (interruptible: barge restarts VAD)
-   └────────────────────────────┘
-
-Transports:  GUI ──WS──▶ Backend (:8004, run_text + confirm + talk/offer)
-             mic ──WS──▶ same backend (:8004, loop + partials + barge)
-Shared:      ToolRouter (allow/deny policy) · Memory (L1/L2/L3) · Sessions
-```
-
-One voice turn, in order:
+## 2. Component diagram
 
 ```mermaid
-sequenceDiagram
-    participant U as User
-    participant V as VAD
-    participant S as STT
-    participant F as Front06B
-    participant W as Worker27B
-    participant T as TTS
-    U->>V: mic frames stream
-    V->>V: speech check keep buffering
-    Note over V: trailing pause ends turn, VAD 0.06s
-    V->>S: trimmed speech, first token 52ms steady
-    S->>W: word deltas prefill during speech
-    Note over S: 6.1ms per token after, partials every 0.7s
-    S->>F: transcript plus rolling partials
-    F->>F: YES NO escalate 0.96s
-    alt chat
-        F->>T: short reply 0.27s
-    else delegate
-        F->>W: decode from cached prefix
-        Note over W: pause to first token is one decode step
-        W->>T: token groups synth per chunk
-        Note over T: TTS 0.7s per chunk, first audio target sub second
+flowchart TB
+    subgraph UI["Desktop client"]
+        TAURI[src/tauri: SolidJS app]
     end
-    T->>U: audio barge restarts VAD
+    subgraph SRV["Backend :8004"]
+        API[src/server: FastAPI + WS]
+    end
+    subgraph AGT["Agent"]
+        VA[src/agent/voice_agent/agent.py: VoiceAgent]
+        HRN[src/agent/long_running/agent.py: LongRunningAgent]
+        CAS[src/agent/voice_agent/cascade.py: voice pipeline]
+    end
+    subgraph LEGS["Model legs"]
+        VAD[vad.py: Silero]
+        STT[stt.py → whisper.py]
+        LLM[llm.py → qwen.py]
+        WKR[bonsai.py: sidecar :8081]
+        TTS[tts.py → kokoro.py]
+        PROV[provider.py: 7 cloud backends]
+        LC[chat_model.py: LangChain face]
+    end
+    subgraph ENG["Engine + eval"]
+        ENGP[engine/: audio/streaming/session]
+        EVAL[eval/ + benchmarks/]
+    end
+    TAURI -->|HTTP/WS 127.0.0.1:8004| API
+    API --> VA
+    VA --> HRN
+    VA --> CAS
+    HRN --> LC
+    LC --> LLM
+    HRN --> PROV
+    LLM --> WKR
+    CAS --> VAD & STT & LLM & TTS
+    HRN -.-> ENGP
+    EVAL -.-> HRN
+    EVAL -.-> LEGS
 ```
 
-Measured 2026-10-04 on this box (RTX 3050 4GB): VAD 0.06s, STT
-TTFT 52ms steady with 6.1ms per token after, front decide 0.96s,
-front chat 0.27s, worker LLM 76s via the gemma-4B CPU sidecar,
-TTS 0.7s per chunk, end-to-end 78.3s. Streaming prefill (word deltas
-prime the decode leg, abort on revision) and barge-in are live in
-`src/server` — except the sidecar HTTP prime, which stays OFF: a prime
-costs 2.4s of prompt processing on the single-slot CPU sidecar, longer
-than the pause window, and would hold the only slot while the real
-turn waits. Revisit when the worker has slots to spare or runs fused.
+## 3. Data flow
 
-ASCII twin (same order, same branches):
-
-```
-User ──mic frames (stream)──▶ VAD ──speech? keep buffering──▶ VAD
-                                                      │
-                               pause ends turn · VAD 0.06s
-                                                      ▼
-                               STT first token 52ms steady
-                               6.1ms per token · partials every 0.7s
-                               word deltas prefill the worker
-                                                      │
-                                               ┌───────┴────────┐
-                                               ▼                ▼
-                                      Front 0.6B          decode from cache
-                                      YES/NO 0.96s        at silence: one step
-                                               │          to first token
-                               chat: short     │
-                               reply 0.27s ──┐ │     token groups synth
-                                       ▼       ▼     per chunk 0.7s
-                                      TTS ◀── first audio target sub second
-                                       │
-                                       ▼
-                               User (audio; interrupt = barge → back to VAD)
-
-Measured 2026-10-04, RTX 3050 4GB. Prefill, cached decode and sub-second
-first audio are targets being built; pause to first audio is the number
-this design minimizes.
+```mermaid
+flowchart LR
+    MIC([mic/wav]) --> VADQ[VAD spans]
+    VADQ --> STTQ[STT text]
+    STTQ --> TURN{turn}
+    TURN --> AGENT[deep agent + tools]
+    AGENT --> REP[reply text]
+    REP --> TTSQ[TTS wav]
+    TTSQ --> SPK([speakers])
+    TXT([text turn]) --> TURN
 ```
 
-## The entities, briefly
+- Voice: `CascadePipeline` (`src/agent/voice_agent/cascade.py`) runs VAD → STT →
+  harness text turn → TTS; per-leg node timings ride `AgentEvent`s.
+- Text: `LongRunningAgent.__call__(text, sid) -> str`
+  (`src/agent/long_running/agent.py`) delegates to `TurnRunner` → scheduler →
+  worker ensure → `TurnBox` → `builder` → graph stream. Session load/write-back
+  lives in `SessionMiddleware`; memory and turn context are middleware too.
+- Cloud backends skip `LlmModel`: the harness holds a stock
+  LangChain chat model from `provider.ChatModel.get` instead.
+- Sessions persist as `~/.local/share/voicert/sessions/*.json`;
+  RAM windows are the live source of truth.
 
-| Entity | What it does | Detail |
-|---|---|---|
-| `User` | speaks, types, hits Ctrl+C | — |
-| `VoiceAgent` (`src/agent/voice_agent/agent.py`) | owns legs, locks, queue, confirm gate, turn loop | [01](architecture/01-agent.md) |
-| `VadModel` (Silero ONNX) | speech spans, live per-chunk test, endpointing | [05](architecture/05-models.md) |
-| `SttModel` (Whisper) | full + rolling-partial transcription | [05](architecture/05-models.md) |
-| `FrontBrain` (Qwen3-0.6B) | one YES/NO + short chat replies, zero tools | [01](architecture/01-agent.md) |
-| `WorkerAgent` (Bonsai 27B) | deep-agent loop: tools, router, memory, subagents | [01](architecture/01-agent.md), [02](architecture/02-tools.md) |
-| `LocalChatModel` | prompt assembly, five parse formats, token stream | [05](architecture/05-models.md) |
-| `TtsModel` (Kokoro) | per-sentence synth, voice select, overlap play | [05](architecture/05-models.md) |
-| `ToolRouter` | semantic op shortlist + deny/confirm/allowlist policy | [02](architecture/02-tools.md) |
-| `Memory` | L1 window injection, L2 episodes, L3 facts | [03](architecture/03-memory.md) |
-| `Sessions` | per-session history, titles, locks, resume | [04](architecture/04-sessions.md) |
-| `Backend` (:8004) | terminal + voice sockets, confirm mailbox | [06](architecture/06-processes.md) |
-| `GUI` (`voicert`) | panels, palette, mic viz, playback, interrupt | — |
+## 4. External dependencies, model runtimes, hardware
 
-Rules that cross entities: one GPU process at a time · `PYTHONPATH=.`
-always · confirm before mutating tools · sys logs never in the transcript.
+| Area | Verified fact |
+|---|---|
+| Runtime | Python 3.13.12, torch 2.6.0+cu124, pydantic 2.13.5 |
+| Agent framework | deepagents 0.7.16 over langgraph 1.2.11, langchain-core 1.6.10 |
+| Server | FastAPI 0.141.1 + uvicorn, one backend on `:8004` (`src/server/__main__.py`, 8 routers) |
+| Desktop | Tauri + SolidJS 1.9.12, HTTP/WS to `127.0.0.1:8004`, no Tauri commands (pure fetch client) |
+| Local legs | Silero VAD (CPU ONNX), Whisper-base fused, Qwen3-0.6B fused Triton, Kokoro-82M, Bonsai 2 27B GGUF via Prism-fork llama-server on `:8081` |
+| Cloud legs | groq/gemini/anthropic/openai/openrouter/deepseek/openai_compat via langchain provider packages + `OPENAI_COMPAT_*` env |
+| Secrets | explicit arg → env → OS keychain (`src/agent/keystore.py`) → repo `.env`; `/keys` bridge routes |
+| Hardware bound | 4GB target; preflight refuses doomed warms (`LEG_VRAM_MB qwen=2000`, STT/TTS 800 each, VAD 100 RAM — `src/models/runtime/guard.py`); Bonsai `-ngl` auto from free VRAM |
+| Repro | `PYTHONPATH=.` required (kernels at `src.models.triton_kernels`) |
+
+## 5. Component contracts
+
+| Component | Responsibility | Inputs → Outputs | Errors |
+|---|---|---|---|
+| `src/server` (`__main__`, `__init__`, `state`, `routes/*`) | process-wide agent, HTTP+WS API, model switching | HTTP/WS → JSON/events; `switch_model(name)` | error dicts, never raises (`switch_model`); refusal latches |
+| `VoiceAgent` (`src/agent/voice_agent/agent.py`) | text + voice entries over harness + cascade | audio/text → reply/events | worker-down text, never raises turns |
+| `LongRunningAgent` (`src/agent/long_running/agent.py`) | model legs, stores, public entries; turn work in `TurnRunner` + services | text → reply str / events | `ValueError` empty; down-notice; `TurnBoxError` inside box only |
+| `CascadePipeline` (`src/agent/voice_agent/cascade.py`) | VAD/STT/LLM/TTS voice turns | wav → wav + node timings | leg failures as events |
+| `LlmModel` (`src/models/llm.py`) | local LLM facade, template extraction | msgs → `LlmResult(text, tool_calls, ttft, tps)` | `SystemExit` on cloud backend / sick driver |
+| `BonsaiLlamaCpp/BonsaiChatModel` (`src/models/bonsai.py`) | 27B sidecar + LC face | msgs → text / `AIMessage`+calls | transport errors raise; unhealthy → abort |
+| `Vad/Stt/TtsModel` | speech legs | audio ↔ text/spans | `ValueError` empty audio; never-hang warm |
+| `ChatModel` (`src/models/provider.py`) | 7 cloud backends + key/model save | ids → LC chat model | `SystemExit` missing key; `ValueError` unknown backend |
+| `LocalChatModel` (`src/models/chat_model.py`) | LC face, verbatim tool calls | LC msgs → `AIMessage` | never raises on model content |
+| `engine/` | audio resample, streaming, engine sessions | wav/tokens → wav/tokens | thin helpers, caller-handled |
+| `eval/` + `benchmarks/` | GAIA/BFCL + perf harnesses | configs → results JSON | smoke flags only truncate; full runs default |
+| Tauri app (`src/tauri/src`) | UI, keys via `/keys`, `/model` switching | user → HTTP/WS | bridge-down notes, never crashes turns |
+
+State ownership: sessions own transcripts (`JsonSessionMemory`);
+legs own weights/VRAM; `TurnBox` owns cwd/containers per turn;
+`_current_model` (server) owns the active-profile label; `TurnScheduler`
+owns per-session serialization; `SessionMiddleware` owns transcript
+load/write-back. Concurrency: one turn per session at a
+time (`asyncio.Lock` + contender queue); one GPU process at a time.
+
+## 6. Verified facts vs assumptions and unknowns
+
+Verified (read the file): entry command and `:8004` single backend;
+8 routers; Tauri pure-fetch client; all leg classes and backends;
+guard VRAM table; keychain→`.env` chain; groq default with qwen
+fallback (`src/server/state.py`); front-model removal (no
+`front_llm`/`delegate_cfg` in code).
+
+Assumptions (believed, not re-measured here): 551ms E2E and per-leg
+RTFs from `docs/benchmarks.md`; Bonsai 1.4 tok/s from the last sidecar
+run; 4GB-box fit of the default stack.
+
+Unknowns: full `eval/` cost on this box; sidecar `:8081` canonical
+ownership (spawned by warm vs externally managed); behavior with two
+concurrent voice sessions on 4GB VRAM.
+
+## 7. Flagged architectural problems (not fixed)
+
+This file is the current architecture map.
+
+1. **Orphaned modules**: `src/agent/delegate.py`,
+   `src/agent/prompts/delegate.py`, `configs/delegate.yaml` have no
+   importers since the front removal.
+2. **Two provider homes**: `src/agent/cloud_models.py` was deleted in
+   favor of `src/models/provider.py` (uncommitted at write time) —
+   until that lands, both exist.
+
+## 8. Dependency rules
+
+```mermaid
+flowchart LR
+    UI[src/tauri] -->|HTTP/WS only| SRV[src/server]
+    SRV --> AGT[src/agent/voice_agent/agent + long_running + cascade]
+    AGT --> LEGS[src/models]
+    AGT --> MISC[src/agent + prompts + sandbox + engine]
+    LEGS -.->|never| AGT
+    MISC -.->|never into turns| AGT
+    EVAL[eval + benchmarks] --> AGT
+    EVAL --> LEGS
+```
+
+1. UI → server over HTTP/WS only. No imports, no shared code.
+2. Server → agent harness + legs for switching only; turns go
+   through `VoiceAgent` entries, never leg internals.
+3. Harness imports (top of file only): legs, tool assembly,
+   middleware, stores, prompts, sandbox, `deepagents`/`langchain`.
+4. Legs never import the harness, the server, or each other
+   (except documented leg→weights files, e.g. `stt.py` →
+   `whisper.py`).
+5. `src/agent/*` never imports `src/server/*`.
+6. Prompts are data: code may import prompts, prompts import nothing.
+7. Eval/benchmarks may import anything but nothing imports them.
+8. Secrets flow one way: callers → `keystore`/`.env`; keys never
+   appear in logs, events, or results JSON.
+
+Dependency inversion: legs and stores sit behind facades the
+harness constructs (`LlmModel`, `JsonSessionMemory`,
+`create_deep_agent`); callers depend on the facade, never the
+engine file. Injection: model/backend/paths arrive via frozen
+pydantic configs (`LlmConfig`, `LongRunningConfig`), never globals.
+
+### Enforcement (PROPOSAL — not yet implemented)
+
+Existing tooling suffices, no new dependencies: a `bash`+`rg`
+boundary script (stdlib only) run beside the evals. Required checks,
+each failing the run on violation:
+
+- `rg 'from src\.server import' src/models/` → must be empty (rule 4).
+- `rg 'from src\.agent\.(voice_agent|long_running|sandbox) import' src/models/`
+  → empty; models import only data/prompt helpers from `src.agent`.
+- `rg '^ +(from|import) ' src/agent/long_running/agent.py src/agent/voice_agent/agent.py` →
+  empty (all imports top-level, `AGENTS.md: Imports`).
+- `rg 'import src\.agent\.chat_model|src/agent/chat_model' src/`
+  → empty (moved to `src/models/chat_model.py`).
+- `python -m py_compile` over `src/` (import-time cycles fail loud).
+- `tsc --noEmit` in `src/tauri` (UI contract gate).
+
+Unit/integration requirements: every new leg ships a no-weights
+pure-function test (extraction, budgets, guards) plus a results-JSON
+smoke (`benchmarks/results/<name>_<tag>_<ts>.json`) before its numbers
+enter `docs/benchmarks.md`.
+
+## Files inspected
+
+`src/server/__main__.py`, `src/server/__init__.py`,
+`src/server/state.py`, `src/agent/long_running/agent.py`, `src/agent/voice_agent/agent.py`,
+`src/agent/voice_agent/cascade.py`, `src/models/llm.py`, `src/models/bonsai.py`,
+`src/models/provider.py`, `src/models/chat_model.py`,
+`src/models/vad.py`, `src/models/stt.py`, `src/models/tts.py`,
+`src/models/runtime/guard.py`, `src/agent/keystore.py`,
+`src/tauri/package.json`, `src/tauri/src/api/client.ts`,
+`docs/architecture/README.md`, `docs/architecture/01-agent.md`,
+`README.md`, `AGENTS.md`.

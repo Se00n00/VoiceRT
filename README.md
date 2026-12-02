@@ -14,6 +14,9 @@
   <a href="docs/README.md">
     <img src="https://img.shields.io/badge/Documentations-4B8BBE?style=for-the-badge&logo=readthedocs&logoColor=white" alt="Docs" />
   </a>
+  <a href="https://github.com/Se00n00/VoiceRT/releases">
+    <img src="https://img.shields.io/github/v/release/Se00n00/VoiceRT?style=for-the-badge&logo=github&logoColor=white&color=6E40C9" alt="Release" />
+  </a>
   <a href="docs/guide.md">
     <img src="https://img.shields.io/badge/Usage Guide-2EA44F?style=for-the-badge&logo=bookstack&logoColor=white" alt="Usage" />
   </a>
@@ -28,51 +31,52 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 ---
 
-### Index
+### Index of Detailed Docs
+
+#### Whole
 
 | # | Part | |
 |---|---|---|
-| — | [Architecture](docs/architecture/README.md) | diagrams, legs, engine, kernels |
-| 00 | [ARCHITECTURE](docs/misc/ARCHITECTURE.md) | system design, contracts, dependency rules |
-| 01 | [Agent](docs/architecture/01-agent.md) | warm order, turn loop, budgets |
-| 02 | [Tools](docs/architecture/02-tools.md) | parsers, router, deny policy |
-| — | [Tool catalog](docs/tools.md) | every tool, params, tag groups, MCP config |
-| 03 | [Memory](docs/architecture/03-memory.md) | L1 window, L2 episodes, L3 facts |
-| 04 | [Sessions](docs/architecture/04-sessions.md) | identity, persistence, resume |
-| 05 | [Models](docs/architecture/05-models.md) | four legs, backends, streaming, VRAM |
-| 06 | [Processes](docs/architecture/06-processes.md) | backend endpoints, startup-warm trap |
-| 07 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
-| — | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
-| — | [Changelog](docs/CHANGELOG.md) | current release, version bump order |
+| 00 | [Architecture](docs/architecture/README.md) | diagrams, legs, engine, kernels |
+| 01 | [ARCHITECTURE](docs/ARCHITECTURE.md) | system design, contracts, dependency rules |
+| 02 | [Changelog](docs/CHANGELOG.md) | current release, version bump order |
 
-### Changelog
+#### Agent harness
 
-**0.1.0** (2026-12-02) — first public release. Linux `.deb` and Windows
-`.exe` installers with a bundled CPython backend and spaCy model, and a
-backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+| # | Part | |
+|---|---|---|
+| 03 | [Agent](docs/architecture/01-agent.md) | warm order, turn loop, budgets |
+| 04 | [Tools](docs/architecture/02-tools.md) | every tool, params, parser, router, policy |
+| 05 | [Memory](docs/architecture/03-memory.md) | L1 window, L2 episodes, L3 facts |
+| 06 | [Sessions](docs/architecture/04-sessions.md) | identity, persistence, resume |
 
+#### Software
+
+| # | Part | |
+|---|---|---|
+| 07 | [Models](docs/architecture/05-models.md) | four legs, backends, streaming, VRAM |
+| 08 | [Processes](docs/architecture/06-processes.md) | backend endpoints, startup-warm trap |
+| 09 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
+| 10 | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
+
+ARCHITECTURE
 ---
 
 ```
-─── 01 ~ 1 / HIGH LEVEL ──────────────────────────────────────────────────────────────────────────────
+─── 01 ~  / HIGH LEVEL ARCHITECTURE ─────────────────────────────────────────────────────────────────
 
         ┌──────────────┐   ┌─────────────────────┐   ┌───────────────────┐   ┌───────────────┐
-  wav |>  | Silero VAD | |> | Tiny Whisper (STT) | |> | Qwen3-0.6B (LLM) | |> | Kokoro (TTS) | |> wav
+  wav |>  |    VAD     | |> |       STT)         | |> |     TINY LLM     | |> |     TTS)     | |> wav
         └──────────────┘   └─────────────────────┘   └───────────────────┘   └───────────────┘
+                                                         -| ROUTER |-
+                                                  ┌───────────────────────────┐
+                                                   |  BONSAI AGENT HARNESS   |
+                                                  └───────────────────────────┘
 
 
-─── 01 ~ 2 / TWO BRAINS ──────────────────────────────────────────────────────────────────────
 
-  text ──▶ front Qwen3-0.6B  ── one yes/no, NO tools, 6 tokens
-            │
-            ├── NO ──▶ front writes reply ──▶ TTS     (≈0.3s, 27B never loads)
-            │
-            └── YES ─▶ worker Bonsai 27B ──▶ full harness ──▶ TTS
 
-  unparseable answer ──▶ YES        failure is asymmetric: silence is never "done"
-  backstop regex ──▶ force YES      0.6B narration is the bug to never ship
-
-─── 01 ~ 3 / CONTEXT BUDGET ──────────────────────────────────────────────────────────────────
+─── 02 ~ 1 HARNESS / CONTEXT BUDGET ──────────────────────────────────────────────────────────────────
 
   BUDGET 16K - pack_prompt cuts obs → hist, never system/facts
   ┌────────────┬───────────┬──────────────────────┬───────────────┬────────────┐
@@ -83,7 +87,7 @@ backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELO
   └────────────┴───────────┴──────────────────────┴───────────────┴────────────┘
   count: /tokenize exact, else chars/3.5 - per-backend rows in budget.py:BUDGETS
 
-─── 02 / TOOLS ───────────────────────────────────────────────────────────────────────────────
+─── 02 ~ 2 HARNESS / TOOLS ───────────────────────────────────────────────────────────────────────────
 
   28 MCP tools (src/agent/mcp/specs.py) + write_todos + done
   shell/files: bash python_exec read write edit list glob grep move delete
@@ -103,7 +107,7 @@ backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELO
   router: bge-small-en-v1.5 embeds the request, top-k=5 ops + deps, ContextVar → prompt
   MCP: the same 28 tools over stdio, merged into one tag-filtered tool pool
 
-─── 03 / MEMORY ──────────────────────────────────────────────────────────────────────────────
+─── 02 ~ 3 HARNESS / MEMORY ──────────────────────────────────────────────────────────────────────────
 
   L1 evict -> L2 store - L2/L3 recall -> prompt (every turn)
   ┌────────────────────┐
@@ -141,19 +145,7 @@ backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELO
   │ numbered     │    │                │    │ scratch session  │    │ + restore │
   └──────────────┘    └────────────────┘    └──────────────────┘    └───────────┘
 
-─── 04 / SESSIONS ────────────────────────────────────────────────────────────────────────────
-
-  id = ses_ + 26 base62        body ^[0-9A-Za-z]{6,64}$      "voicert -s <id>"
-  │
-  ├── per-session LOCK ──▶ contenders queue, never interleave  (term/queued)
-  ├── window  20 turns / 30 min / 1000 sessions / optional token cap
-  └── title   2 words, 12 tokens, small leg, printed on the exit card
-
-  VoiceAgent holds windows in RAM only. Persisting is the APP's job:
-      import_session(sid, data)   on start      never raises
-      export_session(sid)          after a turn  never raises
-
-─── 05 / MODELS ──────────────────────────────────────────────────────────────────────────────
+─── 03 ~ / MODELS ─────────────────────────────────────────────────────────────────────────────────────
 
   leg  backend     port   notes
   ───  ──────────  ─────  ─────────────────────────────────────────────────────────────
@@ -178,19 +170,14 @@ backend that exits with the app. Full history: [docs/CHANGELOG.md](docs/CHANGELO
   │  gender swaps free (am_michael ← af_heart); lang must match set_lang()      │
   └─────────────────────────────────────────────────────────────────────────────└
 
-─── 06 / PROCESSES ───────────────────────────────────────────────────────────────────────────
-
-  voicert (Tauri)   ──:8004──▶ src.server    /health /model /term/{stt,say} /term /deep
-  src.server        ──:8004──▶ voice API     /chat WS · /talk/offer
-  voicert (release) ─────────▶ src.server    spawns backend-dist, kills it on exit
-                    └──────────▶ runs ONE at a time, never two
-
-  The backend binds before warming; /health reports warming and warm_error while
-  first-run model downloads finish.
-
-─── 07 / INFERENCE ───────────────────────────────────────────────────────────────────────────
-
-  Retired: the custom paged runtime (`src/inference/`, paged KV, prefix
-  cache, CUDA graphs) is deleted. Legs run fused kernels or sidecars;
-  batching is one-request-at-a-time. Historical numbers stay below.
 ```
+
+---
+
+### Changelog
+
+**Version 0.1.0** — First Light — 2026-12-02
+- `features` real-time voice loop, Kokoro TTS with 54 voices across 9 languages, agentic planner with 28 MCP tools, persistent L1/L2/L3 memory, Tauri desktop shell, bundled CPython runtime, cloud LLM profiles, and Linux/Windows installers.
+- `bugs patched` packaged-only warm failure from the eager Kokoro import; orphaned backend after the app exits.
+
+Full history: [docs/CHANGELOG.md](docs/CHANGELOG.md).

@@ -65,7 +65,19 @@ instead of a silent port. Storing a provider key retries a failed warm.
 The previous blocking lifespan warm caused exactly that failure: no socket
 while HuggingFace downloads hung, which looked identical to a dead backend.
 
-## 6.5 Process hygiene
+## 6.5 Failure modes
+
+Turn failures surface as an `error` event; the socket stays open.
+
+| Input | Error | Where |
+|---|---|---|
+| empty audio | `empty audio` | `CascadePipeline` guard |
+| audio over the cap | `audio ... exceeds ... cap` | `CascadePipeline` guard |
+| weights missing | warm error | leg warm (reported in `missing`) |
+| queue timeout | `server saturated ...` | `AdmissionQueue` |
+| VRAM guard tripped | budget error | `check_budget` |
+
+## 6.6 Process hygiene
 
 Model subprocesses (`arecord`, `aplay`, docker clients) die with their parents.
 When in doubt:
@@ -74,6 +86,6 @@ When in doubt:
 ps aux | grep -E 'test_toolcall|src.server'
 ```
 
-## 6.6 See also
+## 6.7 See also
 
 - [01-agent.md](01-agent.md) — what `create_app` wraps

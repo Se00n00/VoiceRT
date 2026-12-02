@@ -11,6 +11,16 @@ measured engine numbers stay in [README Benchmarks](../../README.md)
 and [benchmarks.md](../benchmarks.md) for history. Numbering kept so
 the series index does not shift.
 
+## Removed surface
+
+The 2026-09-12 dead-surface sweep also deleted `engine/executor.py`,
+`engine/generation.py`, `engine/pipeline.py`, the unwired
+`runtime/{stream,graph,event,allocator,batcher,request}.py`,
+`runtime/memory.py:MemoryBudget`, and the orphan
+`triton_kernels/{embedding,matmul,reductions}.py`. Kept on purpose: eager TTS
+(measured faster than dynamic compile), ONNX VAD (RTF 0.01), and cuDNN conv
+(Triton showed no speedup).
+
 ## See also
 
 - [05-models.md](05-models.md) — what actually runs

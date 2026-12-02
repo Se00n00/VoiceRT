@@ -17,9 +17,9 @@ curl http://localhost:8004/metrics
 
 `PYTHONPATH=.` is required — kernels live at `src.models.triton_kernels`.
 
-The charts below are the summaries; the project [Index](../README.md#index) lists every part.
+The charts below are the summaries; the project [Index](../README.md#index-of-detailed-docs) lists every part.
 
-Docs: [`architecture/`][arch-index] · [`architecture.md`](architecture.md) (legacy single-file) · [`capacity.md`](capacity.md) · [`benchmarks.md`](benchmarks.md) · [`README.md`](README.md)
+Docs: [`architecture/`][arch-index] · [`capacity.md`](capacity.md) · [`benchmarks.md`](benchmarks.md) · [`README.md`](README.md)
 
 [arch-index]: architecture/README.md
 
@@ -253,10 +253,8 @@ voice-pipeline/
 │   ├── capacity.md          # VRAM notes
 │   ├── exp.md               # experiments log
 │   ├── README.md            # docs index
-│   ├── ARCHITECTURE.md      # architecture notes
-│   ├── architecture.md      # legacy single-file arch
+│   ├── ARCHITECTURE.md      # current architecture
 │   ├── misc/
-│   │   ├── ARCHITECTURE.md  # current architecture
 │   │   ├── MODEL.md         # model notes
 │   │   └── VoiceRT.png      # README banner
 │   ├── plans/
@@ -297,7 +295,7 @@ Models in this project:
 
 > The front/worker split below is retired. The current harness lives in
 > `src/agent/long_running/agent.py`: one planner acts directly or hands steps to
-> tag-narrowed specialists. See `docs/misc/ARCHITECTURE.md`.
+> tag-narrowed specialists. See `docs/ARCHITECTURE.md`.
 
 `src.server` ran **delegation on by default**. A small
 front model (Qwen3-0.6B) owns the conversation and is given **no tools at
@@ -715,7 +713,7 @@ All plots in `benchmarks/results/plots_fused/` · capacity math in `src/models/r
 - [29]: https://arxiv.org/abs/2506.04135 | macOSWorld: A Multilingual Interactive Benchmark for GUI Agents - by Pei Yang, Hai Ci, Mike Zheng Shou
 - [30]: https://arxiv.org/abs/2505.13227 | Scaling Computer-Use Grounding via User Interface Decomposition and Synthesis (OSWorld-G / Jedi) - by Tianbao Xie et al.
 
-More: [`architecture.md`](architecture.md) startup + WS flow, [`capacity.md`](capacity.md) VRAM math, plots in `benchmarks/results/plots_fused/`.
+More: [`architecture/06-processes.md`](architecture/06-processes.md) startup + turn flow, [`capacity.md`](capacity.md) VRAM math, plots in `benchmarks/results/plots_fused/`.
 
 ---
 
