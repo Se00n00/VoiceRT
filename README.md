@@ -5,18 +5,18 @@
 <img src="docs/app.png" alt="VoiceRT desktop app">
 
 <p align="center">
-<a href="https://x.com/Se00n001">
-  <img src="https://img.shields.io/badge/X%2FTwitter-000000?style=flat&logo=x&logoColor=white" alt="Twitter">
-</a>
-<a href="docs/README.md">
-  <img src="https://img.shields.io/badge/Documentations-FF6F00?style=flat&logo=readthedocs&logoColor=white" alt="Docs">
-</a>
-<a href="https://github.com/Se00n00/VoiceRT/releases">
-  <img src="https://img.shields.io/badge/Release-8E24AA?style=flat&logo=github&logoColor=white" alt="Release">
-</a>
-<a href="docs/guide.md">
-  <img src="https://img.shields.io/badge/Usage%20Guide-00897B?style=flat&logo=bookstack&logoColor=white" alt="Usage">
-</a>
+  <a href="https://x.com/Se00n001">
+    <img src="https://img.shields.io/badge/X%2FTwitter-000000?style=flat&logo=x&logoColor=white" alt="Twitter">
+  </a>
+  <a href="docs/README.md">
+    <img src="https://img.shields.io/badge/Documentations-FF6F00?style=flat&logo=readthedocs&logoColor=white" alt="Docs">
+  </a>
+  <a href="https://github.com/Se00n00/VoiceRT/releases">
+    <img src="https://img.shields.io/badge/Release-8E24AA?style=flat&logo=github&logoColor=white" alt="Release">
+  </a>
+  <a href="docs/guide.md">
+    <img src="https://img.shields.io/badge/Usage%20Guide-00897B?style=flat&logo=bookstack&logoColor=white" alt="Usage">
+  </a>
 </p>
 
 ___
@@ -26,9 +26,8 @@ One planner runs the agentic loop, handing steps to tag-narrowed specialists on 
 Sessions persist, memory compounds, and the local path fits a 4GB card.
 A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the loop on your machine.
 
----
 
-### Index of Detailed Docs
+## DOCS INDEX
 
 #### Whole
 
@@ -56,8 +55,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 | 09 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
 | 10 | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
 
-ARCHITECTURE
----
+## ARCHITECTURE
 
 ```
 ─── 01 ~  / HIGH LEVEL ARCHITECTURE ─────────────────────────────────────────────────────────────────
@@ -169,9 +167,8 @@ ARCHITECTURE
 
 ```
 
----
 
-### Changelog
+## Changelog
 
 **Version 0.1.0** — First Light — 2026-12-02
 - `features` real-time voice loop, Kokoro TTS with 54 voices across 9 languages, agentic planner with 28 MCP tools, persistent L1/L2/L3 memory, Tauri desktop shell, bundled CPython runtime, cloud LLM profiles, and Linux/Windows installers.
