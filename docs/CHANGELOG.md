@@ -1,57 +1,131 @@
 # Changelog
 
-Notable changes to VoiceRT, one section per release. Versions follow SemVer;
-the README carries only the current version. Add the new section in the same
-commit as the version bump, then tag `vX.Y.Z` to publish. The tag build uses
-the matching section as the GitHub release body.
+What's new, what's fixed, and what's coming next in VoiceRT. Versions follow SemVer; the README carries highlights for the current release while this file holds the full record. Add each release at the top in the same commit as the version bump, then tag `vX.Y.Z` so CI builds the installers and publishes the matching section as the GitHub release body.
 
-## [0.1.0] - 2026-12-02
+### v0.0.1 — Dec 3, 2026
 
-First public release: a real-time voice agent for the desktop.
+First public release of VoiceRT: a real-time, local-first voice agent and desktop harness engineered to run end-to-end on a single 4 GB GPU or switch cleanly to cloud LLM backends. This is the complete first-release feature set.
 
-### Highlights
+#### Added
 
-- **Real-time voice loop** — Silero VAD → Whisper-base STT → LLM → Kokoro TTS,
-  with token, thinking, action, and observation events streamed to the client.
-- **Kokoro TTS** — 54 voices across 9 languages, voice listing and switching,
-  and per-call voice overrides.
-- **Agentic planner** — one planner acts directly or hands steps to
-  tag-narrowed specialists, with `write_todos` for multi-step work.
-- **28 MCP tools** — shell, files, web, GUI, meta, and planner tools behind
-  deny/confirm gates: fork bombs and `rm -rf /` are denied, while sudo, rm,
-  docker, and ssh need confirmation.
-- **Persistent memory** — L1 working window, L2 episodic vector memory
-  (bge-small), and L3 facts, plus sessions that persist and resume in SQLite.
-- **Desktop shell** — Tauri 2 app with a single FastAPI backend on `:8004`;
-  one instance at a time, backend spawned and stopped with the app.
-- **Bundled runtime** — relocatable CPython 3.12 with CPU torch and the pinned
-  `en_core_web_sm` model; no system Python or `pip install` required.
-- **Cloud LLM profiles** — Groq by default, plus Gemini, Anthropic, OpenAI,
-  OpenRouter, DeepSeek, and OpenAI-compatible endpoints; keys live in the OS
-  keyring.
-- **Interfaces** — WebSocket `/chat`, WebRTC `/talk/offer`, `/term`, `/deep`,
-  plus `/health`, `/metrics`, sessions, keys, and voice routes.
-- **Installers** — Linux `.deb` and Windows `.exe`, built natively by CI.
+- **Real-time four-leg voice pipeline (`CascadePipeline`).** Speech flows through Silero VAD → Whisper-base STT → LLM/agent harness → Kokoro-82M TTS inside `src/agent/voice_agent/cascade.py`, emitting typed `AgentEvent` records (`vad/segments`, `stt/text`, `llm/token`, `llm/thinking`, `action`, `observation`, `confirm`, `deny`, `queued`, `route`, `llm/done`, `tts/audio`, and `turn/summary`) with per-leg `node_s`, `ttfa_s`, `total_s`, `vram_mb`, and `session_id`. The same pipeline backs `/term`, `/deep`, `/chat`, and the WebRTC call path, so the browser, terminal, and desktop surfaces share one turn contract.
 
-### Install
+- **Two latency lanes for two different budgets.** The default full agent lane (`fast_voice=False`) runs VAD with `0.15` s outer-silence padding, Whisper transcription, and the complete `LongRunningAgent` with tools, specialists, and memory. The fast voice lane (`fast_voice=True`) skips graph construction, tool routing, and multi-step loops to run a single `llm.generate` (or cloud `ainvoke`) with `VOICE_FAST_SYSTEM`, the active model identity line, and up to the last `2` session turns (`200` chars each), followed by single-shot TTS. Measured on an RTX 3050 Laptop 4 GB with Qwen3-0.6B (`1.95` s synthetic speech input): **551 ms** TTFA / E2E (`3,038 MB` VRAM) on `--fast` (`7` tokens), and **859 ms** TTFA / **1,021 ms** E2E (`3,065 MB` VRAM) on the default 48-token path.
 
-- **Linux:** `sudo apt install ./VoiceRT_0.1.0_amd64.deb`
-- **Windows:** run `VoiceRT_0.1.0_x64-setup.exe`
+- **Streaming speech output instead of one long wait.** Spoken output is capped at `500` words (`MAX_SPOKEN_WORDS`) while `turn/summary` retains the full reply, then `SentenceSplitter` (guarded against `Mr`, `Mrs`, `Ms`, `Dr`, and `St`) and `[,;:]` clause chunking dispatch the first clause to TTS immediately, so audio begins playing before the rest of the sentence finishes synthesizing.
 
-### Notes
+- **Silence, length, and stateless-turn guards.** Empty audio raises `ValueError("empty audio")`, clips above `max_audio_s=60.0` s raise loudly, and silence (no VAD segments or empty STT text) ends cleanly with `stt/text` (`silent: True`) and `turn/summary` without invoking the LLM or TTS. Turns without a `session_id` stay stateless and write nothing to disk.
 
-- First warm downloads about 600 MB of models (Kokoro and Whisper-base) into
-  app data; internet is needed once for that, and cloud LLM turns need it too.
-- The default Groq profile needs `GROQ_API_KEY`; other providers need their
-  own key.
-- Torch is CPU-only in the packaged build; local Qwen/Bonsai profiles are
-  source-only.
-- Installers are unsigned (SmartScreen or unknown-publisher warnings) and
-  there is no auto-update yet.
+- **Full-duplex WebRTC voice calls with barge-in (`POST /talk/offer`).** `src/server/services/talk.py` runs an `aiortc` + `av` peer connection accepting an SDP offer and optional `sid` (`call-<epoch>` fallback), receiving 48 kHz mono frames (`20` ms / `960` samples) resampled to 16 kHz for STT and streaming Kokoro's 24 kHz output back at 48 kHz int16. An RMS energy gate (`0.02` start threshold, `0.8` s trailing silence, `0.4` s min / `30.0` s max utterance) triggers Silero VAD + Whisper transcription, `qwen_leg` generation (`max_tokens=256`), and sentence-streamed TTS. Speaking over the agent while it is responding (`0.03` RMS held for `0.3` s) triggers barge-in: it cancels the active LLM task, drains queued outbound audio frames, emits `{"type": "barge-in"}` on the `"voice"` datachannel, and switches back to `listening`.
 
-### Fixed
+- **Live call state and transcripts.** The `"voice"` datachannel pushes `state` (`listening`, `thinking`, `speaking`) and `transcript` (`user` / `agent`) updates into the shared session store. Enforces one active call per process (`409` if busy or when the `harness` brain is active).
 
-- Packaged-only warm failure caused by `src.models` importing the Kokoro
-  pipeline while the backend was still warming.
-- Linux backend now receives `SIGTERM` when the Tauri shell dies, so `kill -9`
-  of the app leaves no orphaned backend process.
+- **Silero VAD leg (`VadModel`).** Uses the `silero-vad==6.2.3` wheel (`src/models/vad.py`) with the CPU ONNX backend enabled by default (~0.12 ms per 512-sample 16 kHz frame; measured `23–25` ms on ~2 s audio, RTF ≈ `0.012`) and an optional torch JIT toggle (`onnx=False`). Restores PyTorch's thread count after importing `silero_vad`, exposes `segments()` (`threshold=0.5`, `min_speech_s=0.25`, `min_sil_s=0.30`, `30` ms speech padding) and stateful `active()` chunk detection, and linear-resamples non-16 kHz audio automatically.
+
+- **Whisper-base STT leg (`SttModel` & `WhisperFused`).** Pure PyTorch `openai/whisper-base` across 6 encoder and 6 decoder layers (`src/models/stt.py`, `src/models/whisper.py`, `src/models/pytorch/whisper.py`) running fp16 on CUDA with CPU fp32 fallback, batched decoder KV caches (`[B, 8, 448, 64]`), `max_tokens=64`, and pre-allocation VRAM budget checks (`check_budget`). Measured `113` ms steady-state on `1.95` s speech (RTF ≈ `0.06–0.09`).
+
+- **Kokoro-82M TTS leg with 54 voices across 9 languages (`TtsModel` & `KokoroFused`).** Synthesizes 24 kHz float32 audio (`src/models/tts.py`, `src/models/kokoro.py`, `speed=1.0`, `batch_size=4`, default voice `af_heart`; measured ~210 ms for `3.02` s output, RTF ≈ `0.07–0.14`). Ships a zero-weight-load voice catalogue covering 54 voices and 17 `<lang><gender>` prefixes across American English (`af_`, `am_`), British English (`bf_`, `bm_`), Spanish (`ef_`, `em_`), French (`ff_`), Hindi (`hf_`, `hm_`), Italian (`if_`, `im_`), Japanese (`jf_`, `jm_`), Portuguese (`pf_`, `pm_`), and Mandarin Chinese (`zf_`, `zm_`).
+
+- **A complete voice-control surface for TTS.** Supports `list_voices(lang, gender)`, `describe_voices()` (marking `*` on the active voice), `voice_info()` with `difflib` typo suggestions (`af_hear` -> `af_heart`), `set_voice(strict=True)` to block cross-language accent mismatches while permitting same-language gender swaps, `set_lang()` with alias resolution (`en-gb` -> `b`), `next_voice()` cycling, and per-call `speak(text, voice=...)` overrides that restore the prior voice on completion or error.
+
+- **Fused Triton Qwen3-0.6B local LLM leg (`QwenFused` & `LocalChatModel`).** Runs `Qwen/Qwen3-0.6B` across 28 fused Triton decode layers (`src/models/qwen.py`, `src/models/triton_kernels/qwen_fused.py`: RMSNorm, RoPE, attention, and activations) with an exact PyTorch reference fallback (`src/models/pytorch/qwen.py`), `KVCacheBatched` (`max_seq=8192`, `max_tokens=48` default for short voice replies, `256` step floor in the agent harness), and `check_budget` verification up to `B=8`. Measured on RTX 3050 4 GB: **65.9 tok/s** (`17` ms TTFT) vs `18.5` tok/s pure PyTorch (`24–43%` single-layer decode speedup, fp16 parity `max_err 9.7e-04 < 1e-2`).
+
+- **Tool-aware local chat decoding (`LocalChatModel`).** Handles whole-ID re-decoding to avoid BPE split artifacts, consolidated ` thinking…</think>` reasoning extraction and streaming, Hermes `<tool_call>` and bare OpenAI dict tool-call parsing, single-retry recovery on degenerate repetition (`>40%` single word in `>=10` words) or thinking-to-answer echo, and read-only duplicate tool-call short-circuiting (`_repeat_note`).
+
+- **Ternary Bonsai 2 27B local worker sidecar (`BonsaiLlamaCpp` & `BonsaiChatModel`).** Runs `prism-ml/Ternary-Bonsai-2-27B-gguf` (`PTQ1_0` `5.93` GB or `PQ2_0` `7.25` GB, plus optional `mmproj-Q8_0` ~0.7 GB vision tower) on `:8081` via the PrismML `llama-server` fork (`prism-b10658+`, provenance-checked via `--version` or local `.git` remote/branch so stock builds cannot silently emit gibberish) with `16,384` context, `q4_0` KV cache, and `thinking_budget_tokens=128` (`src/models/bonsai.py`). `resolve_ngl("auto")` computes GPU layer offload from free VRAM plus `1,600 MB` compute buffer overhead and walks a halving ladder (`ngl_attempts`) down to CPU `0` on startup OOM, guarded beforehand by a two-tier RAM preflight (`ram_required_gb` when cached, `8 GB` rail before downloading). Measured ~100 tok/s prefill to `13.5K` tokens and `1.1–1.4` tok/s decode on a 4 GB laptop (`ngl=6` / CPU offload).
+
+- **Seven cloud LLM profiles (`ChatModel`).** `src/models/provider.py` configures `groq` (`openai/gpt-oss-120b` with `reasoning_effort="low"`, default boot profile), `gemini` (`gemini-3.5-flash`), `anthropic` (`claude-sonnet-4-5`), `openai` (`gpt-4o-mini`), `openrouter` (`deepseek/deepseek-chat` with optional `OPENROUTER_SITE_URL` / `OPENROUTER_APP_NAME` headers), `deepseek` (`deepseek-chat`), and `openai_compat` (custom `OPENAI_COMPAT_BASE_URL` + `OPENAI_COMPAT_MODEL`). Per-backend defaults persist in `~/.config/voicert/models.yaml` (`AppConfig`).
+
+- **Live model hot-swapping.** `POST /model/switch` and `/model <name>` swap between active LLM profiles without dropping VAD, STT, TTS, or session transcripts: the backend runs a smoke call (`30` s timeout for cloud) before committing, compacts active session transcripts (`_compact_sessions` into `<=150` words plus the last `2` messages, skipping targets already compacted), terminates outgoing sidecar processes, clears CUDA allocations, and clears prior LLM missing-leg latches.
+
+- **Dual brain modes (`switch_brain_mode`).** `GET /brain`, `POST /brain/switch`, and `/brain voice|harness` switch between the full `voice` agent and the text-only `harness` brain (auto-switching to `groq` and stashing the previous model on entry, restoring it on return; `harness` mode rejects `/talk/offer` with `409`). Packaged builds (`VOICERT_PACKAGED=1`) hide source-only `qwen` and `bonsai` profiles via `VOICERT_LOCAL_LLM=0` and `VOICERT_ENABLE_BONSAI=0`.
+
+- **Single-model planner, tag-narrowed specialists, and `SimAgent` (`src/agent/long_running/`).** Built on `deepagents` + `langgraph`, `TurnRunner` rebuilds the `CompiledStateGraph` fresh per turn inside `TurnBox` (`max_agent_steps=6`, `recursion_limit = 10 + 5 * steps`). The planner holds the `Main` group (`12` tools) plus `write_todos`, `task`, and `deepagents` filesystem built-ins, handing specialized subtasks to `shell-use` (`ShellUse` — 12 tagged tools), `browser-use` (`BrowserUse` — 7 tools), and `computer-use` (`ComputerUse` — 8 tools) on the exact same warmed model (`specialists.py`) with no extra weights. Non-shell specialists receive a read-only filesystem allowlist (`ls`, `read_file`, `glob`, `grep`), and specialist stacks omit `task` so recursion is impossible by construction.
+
+- **Depth-1 plan decomposition with `SimAgent`.** `simtask.py` adds optional numbered plan decomposition (`MAX_SUBTASKS=6`) using atomic `sim_<sid>.json` parent frame stashes, scratch sessions (`<sid>:sub<i>`), and 4-section subtask preambles. User standing instructions in `src/agent/long_running/AGENTS.md` append to the core system prompt (`build_system_prompt`). `TurnScheduler` serializes concurrent turns per session with `asyncio.Lock` and emits `term/queued` events while draining queued follow-ups in order.
+
+- **Ten-layer middleware stack (`src/agent/long_running/builder.py` & `middleware/`).** Every turn graph composes, outermost first: `TodoListMiddleware` (`write_todos`), `SessionMiddleware` (injects L1 history and writes back once in `after_agent`), `MemoryMiddleware` (prepends L2 episodes + L3 facts), `TurnContextMiddleware` (appends `Working directory` and `Shell`), `TrimObservationsMiddleware` (caps `ToolMessage` observations at `1,500` chars with `[N chars omitted]` notices and spills oversized output `>8,000` chars to disk + SQLite), `PolicyMiddleware` (`PolicyGate`), `ErrorHintMiddleware` (converts tool exceptions and `error:` results into non-fatal usage hints from `MCP_TOOL_DEFS`), `VerifyMiddleware` (verifies `write`, `edit`, `move`, `delete`, `download_file`, and `screenshot` against the filesystem with a 3-strike restate nudge), `InjectToolMiddleware` (optional `BAAI/bge-small-en-v1.5` CPU embedding top-`5` shortlist with dependency/follow-up expansion, or keyword shortlist on local legs), and `SummarizationMiddleware` (in-turn compaction triggered at `0.9 * ctx`, keeping the `6` most recent messages).
+
+- **28 MCP tools with one schema across prompt and server (`src/agent/mcp/`).** All 28 sync, non-raising tools share a single docstring/signature schema across prompt injection (`specs.py`) and the stdio FastMCP server (`mcp.py`), configurable via `~/.config/voicert/mcp.yaml` (supporting custom stdio and `streamable_http` servers plus optional `tool_name_prefix`).
+
+  - **ShellUse (10):** `bash` (persistent shell with `background=True` and `job_id` polling), `python_exec` (host or containerized), `read` (1-based `offset`/`limit`/`max_chars`), `write`, `edit` (exact string replacement that fails if absent), `list`, `glob`, `grep` (ripgrep fast path with fallback scan), `move`, and `delete`.
+  - **BrowserUse (7):** `webfetch`, `websearch` (TinyFish Search API first with file-backed `30/min` and `500/hr` quota tracking and `15`-minute cache, falling back to DuckDuckGo when unconfigured), `open_url`, Playwright `browser_click`, `browser_type`, `browser_scroll`, and `download_file` (`50` MB cap).
+  - **ComputerUse (8):** `screenshot` (`ImageGrab` / `grim` / ImageMagick), `click`, `type_text`, `press_key`, `scroll` (`pyautogui` or `xdotool`), `get_active_window`, `list_windows` (`xdotool` / `wmctrl` / `pygetwindow`), and `open_app`.
+  - **PlanningTools (3):** `task` (background command launch/poll/list), `question` (pending user clarification queue), and `skill` (`SKILL.md` lookup across `<repo>/skills`, `$VOICE_WORKDIR/skills`, and `~/.config/opencode/skills`).
+
+- **Remote MCP connector shelf (`mcp.yaml` & `Connectors.tsx`).** Pre-seeded, disabled-by-default `streamable_http` entries for Slack, Gmail, Cal.com, Google Calendar, Google Drive, Microsoft Teams, Dropbox, Stripe, Asana, Box, GitHub, Jira, Linear, and Salesforce, so an external tool can be enabled without writing a server.
+
+- **Two-tier policy enforcement (`PolicyGate`).** Checked before every planner and specialist tool call (`src/agent/long_running/middleware/policy.py`):
+  - **Hard deny (never runs, even inside `bash -c '...'` or `$(...)`):** fork bombs, `rm -rf /`, `rm -rf ~/`, `mkfs`, `dd of=/dev/`, `shutdown`/`poweroff`/`reboot`/`halt`, `: > /dev/sd`, `chmod -R 777 /`, `mv ... /dev`, path-traversal `write` calls (`..`, `/`, `~`), deleting `/` or `~`, and `ctrl+alt+del` / `sysrq` key combos.
+  - **Explicit user confirmation (`WS /term` 120 s gate; auto-allowed on `WS /deep`):** `sudo`, `eval`, `$()`, backticks, `rm`, `mv`, `dd`, `chmod`, `chown`, `git push --force`, `git reset --hard`, `curl`/`wget | sh`/`bash`, `ssh`, `docker`/`podman`, `systemctl`/`service`, `pip`/`pip3`/`npm install|uninstall`, `apt`/`apt-get`, `write`, `edit`, `move`, `delete`, `download_file`, `python_exec`, `open_app`, `task`, `press_key`, and `browser_type(submit=True)`. Accepts once, denies, or remembers `"always"` per session in process RAM.
+
+- **L1 working memory (`JsonSessionMemory`).** A `20`-turn window (`session_ttl_s=1800`, `max_sessions=1000`, optional `max_tokens` pruning keeping at least `2` messages), filename-sanitized session IDs (`_safe_sid`), and atomic `tmp` + `os.replace` writes in `~/.local/share/voicert/sessions/<id>.json`.
+
+- **L2 episodic vector memory (`EpisodicStore`).** SQLite (`~/.local/share/voicert/memory/episodic.db`) using `BAAI/bge-small-en-v1.5` embeddings and an extractive `summarize_turns` fallback; scores the latest `2,000` episodes via `0.6 * cosine + 0.3 * keyword_overlap + 0.1 * recency`, promotes evicted L1 turns once via `AgentMemory.consolidate`, and recalls up to `3` matches per turn when `memory_store` / `memory_recall` are enabled.
+
+- **L3 semantic facts (`facts.py`).** Human-editable `~/.local/share/voicert/memory/facts.md` formatted as `- subject — PREDICATE — object <!-- src,date -->` with atomic newest-wins upserts by `(subject, predicate)` and size-capped prompt injection.
+
+- **SQLite mainstore, spill, budgets, and session titles.** `VoicertStore` manages `voicert.db` (`sessions` and `tool_outputs` tables), timestamped `voicert.log`, and spilled oversized tool outputs under `tool_outputs/`. Per-backend budgets (`budget.py`) reserve fixed system (`~2.5K`), tool specs (`~1K`), and generation floor (`256` Qwen / `512` Bonsai) while packing history newest-first using cached llama-server `/tokenize` counts or `chars / 3.5` fallback. `_maybe_title` generates two-word session names in the background after the first `/term` turn without delaying the reply.
+
+- **Optional Docker turn sandboxing (`SandboxConfig` & `DockerSandbox`).** Passing `SandboxConfig` (`src/agent/sandbox/docker.py`) isolates `execute` and `python_exec` (plus `DockerShell` and `DockerJobs`) inside a fresh `--rm` `python:3.12-slim` container per turn (`--cap-drop ALL`, `--network none`, `--memory 1g`, `--cpus 2.0`, `--pids-limit 256`, GNU `timeout -s KILL`) with the turn cwd jailed against `/`, system prefixes, `~/.ssh`, and the session store and bind-mounted at `/work`. Host file operations operate on the identical mounted tree, and missing Docker daemon permissions fail loudly rather than running silently on the host.
+
+- **Pre-execution GPU guard (`src/models/runtime/guard.py`).** `VOICE_GUARD=enforce|warn|0` checks `torch.cuda` and `nvidia-smi` (`ERR!` driver-wedge detection), takes a single-GPU-tenant lock (`voice-gpu.lock` via `flock` / `msvcrt`, reclaiming dead PIDs), and validates VRAM (`qwen=2000 MB`, `stt=800 MB`, `tts=800 MB`, `400 MB` compile reserve) and RAM (`vad=100 MB`, `stt=800 MB`, `tts=800 MB`, `qwen=1500 MB`) before weights load.
+
+- **VRAM capacity planner and FIFO scheduler (`src/models/runtime/`).** `capacity.py` estimates per-session VRAM (`~269.6 MB` at `48` tokens, deriving `~4–5` sessions on `4,096 MB`), and `FIFOScheduler` (`scheduler.py`) enforces `max_inflight=4` with a `10` s queue timeout (`server saturated`).
+
+- **Single FastAPI backend on `:8004` (`src/server/`).** Runs on `127.0.0.1:8004` with non-blocking background warming (`state.start_warm()`) so `GET /health` immediately reports `ok`, `warming`, `agent_loaded`, `missing`, and `warm_error`. Exposes `GET /health`, `GET /model`, `POST /model/switch`, `GET /brain`, `POST /brain/switch`, `GET /metrics?sid=` (uptime, turn counters, queue state, VRAM, RAM, CPU %, GPU %, context fill %, active legs, policy), `WS /term`, `WS /deep`, `WS /chat`, `POST /term/stt`, `WS /term/stt-stream` (live binary PCM16 frames emitting `partial` transcripts every `2` s over a `30` s window and `final` on `stop`), `POST /term/say` (up to `500` chars), `POST /talk/offer`, `GET /term/title`, `GET /term/history`, and `GET / POST / DELETE /keys`.
+
+- **OS keychain secrets (`src/agent/keystore.py`).** Resolves keys in order `explicit arg -> env -> OS keychain ("VoiceRT" via Keychain / Credential Manager / Secret Service) -> legacy .env` (with a one-time `.env` warning), restricts `/keys` writes to loopback (`127.0.0.1`, `::1`), never echoes secret values, and triggers `state.retry_warm()` automatically when a new key is saved.
+
+- **Tauri 2 + SolidJS desktop application (`src/tauri/`).** Single-instance Tauri 2 shell (`tauri-plugin-single-instance`, `1280x860` fullscreen default, CSP locked to `127.0.0.1:8004`) that spawns `backend-dist` automatically in release builds (`HF_HOME` -> `<app_data>/models`, `VOICE_WORKDIR` -> `<app_data>/workspace`, logs -> `<app_data>/logs/backend.log`) and cleans it up on exit.
+
+- **Interactive workspace (`app.tsx`, `Hero.tsx`, `DitherBg.tsx`).** Animated rotating `BeatHeading`, WebGL/canvas dither background with mouse-erase trail, Dark / Light theme toggle (`localStorage["voicert.theme"]`), live token and thinking streams, collapsible `ChainOfThoughtThread`, fenced `CodeBlockView` with one-click copy, inline `Allow` / `Deny` confirmation cards, `Auto` mode toggle, `Stop` turn cancellation, and `Chat History` toggle.
+
+- **Composer, directives, and slash commands (`AskCard`).** A `+` attachment menu (`Attach Files` up to `4,000` chars, `Code Interpreter`, `Web Search`, `Chat History`), `Voice` / `Harness` brain toggle, `Agent` / `Assistant` mode, `High` / `Medium` / `Low` verbosity, clipboard image/text paste, live context-usage indicator, and Tab-completed slash commands (`/new`, `/cwd`, `/clear`, `/model`, `/brain`, `/voice`, `/dictate`, `/mic`, `/sample`, `/help`) with Levenshtein typo suggestions.
+
+- **Inline dictation and WebRTC voice overlay (`webaudio.ts`, `recorder-worklet.js`, `ReactVoiceMode.tsx`).** AudioWorklet 16 kHz PCM16 mic capture (`ScriptProcessor` fallback) with a 48-bar live equalizer and timer (`T` shortcut or mic button) that transcribes into the composer, plus the morphing `WarpOrb` button (`Ctrl+V`) launching the `VoiceBeam` WebRTC call overlay.
+
+- **Metrics drawer (`E`), Settings (`Keys.tsx`), Sessions (`Ctrl+S`), and Shortcuts (`?`).** 80-point live SVG sparklines for VRAM %, GPU %, CPU %, and Context % alongside memory/turn/leg details; provider selector with green keychain-status dots and password-masked key input (`localStorage["voicert.model"]` persistence); up to 20 recent sessions (`localStorage["voicert.recents"]`), `?sid=` URL restore, pinned offline `Sample conversation` + `/sample` presets; and a full shortcut overlay (`Ctrl+V`, `Ctrl+S`, `T`, `Ctrl+Shift+N`, `E`, `?`, `Esc`).
+
+- **XDG state layout (`src/paths.py`).** Separates `~/.config/voicert/` (`mcp.yaml`, `models.yaml`, `voicert.json`, `skills/`) from `~/.local/share/voicert/` (`sessions/`, `memory/`, `tool_outputs/`, `voicert.db`, `voicert.log`) with `VOICERT_CONFIG_DIR` / `VOICERT_DATA_DIR` overrides, plus `python -m src.setup [--check]` and `python -m src.models.download` for one-command local setup.
+
+- **Relocatable CPython packaging (`packaging/`).** `packaging/fetch_python.py`, `build_backend.py`, and `build_release.py` assemble a relocatable `python-build-standalone` CPython 3.12 runtime with CPU `torch==2.6.0+cpu`, `torchaudio==2.6.0+cpu`, runtime wheels (`packaging/requirements-runtime.txt`), pinned `en_core_web_sm==3.7.1`, and `VERSION` stamps (`git describe`), packaged into native Linux `.deb` and Windows NSIS `.exe` installers without requiring system Python or `pip install`.
+
+- **CI release pipeline (`.github/workflows/`).** `release.yml` builds the Linux `.deb` and Windows `.exe` on native runners for tags and manual runs, verifies that the changelog's top version matches the tag, and publishes both assets with this section as the release body. `release-notes.yml` re-syncs a published release when its section changes on `main`.
+
+- **Evaluation and benchmark harnesses (`eval/`, `benchmarks/`).** A unified HuggingFace-only GAIA runner (`eval/evaluate.py`), TerminalBench-2.1 harness, tool-call F1, memory retention, TTS A/B, voice latency, Bonsai TTFT/decode sweep, long-context needle recall, and Triton vs PyTorch kernel microbenchmarks with automated plotting scripts.
+
+- **Documentation set (`docs/`).** A split architecture series (`docs/architecture/01-agent.md` through `07-inference.md`), a single-file system map (`docs/ARCHITECTURE.md`), per-route API references, a packaging guide, a one-turn voice walkthrough, a VRAM capacity model, benchmark notes, and this changelog, all indexed from `docs/README.md` and the root README.
+
+- **Business Source License 1.1 (`LICENSE`).** VoiceRT is source-available under the Business Source License 1.1 with no additional use grant, converting to Apache License 2.0 on `2030-12-31`.
+
+#### Changed
+
+- **Version reset to `0.0.1`.** This first public release is versioned `0.0.1` rather than `0.1.0`, so the project can iterate toward `1.0.0`; the Git tag is `v0.0.1` and the installer filenames use `0.0.1`.
+
+- **README scope.** The root README now carries only the current-release highlights and links here for the complete feature list, install notes, and fixed items.
+
+#### Fixed
+
+- **Packaged startup warm crash on Kokoro import.** Removed eager `TtsAudio`, `TtsConfig`, and `TtsModel` imports from `src/models/__init__.py` so importing `src.models` does not trigger Kokoro, misaki, or spaCy initialization while the backend is still warming.
+
+- **Offline Kokoro phonemizer dependency in bundled builds.** `packaging/build_backend.py` now downloads and installs the pinned `en_core_web_sm==3.7.1` wheel into `backend-dist/site-packages` (and verifies `spacy.load('en_core_web_sm', enable=['tok2vec', 'tagger'])` during the build) so first-run TTS warm works without invoking `pip` on the user's machine.
+
+- **Orphaned Linux backend processes after forced app exit.** `src/tauri/src-tauri/src/backend.rs` now sets `PR_SET_PDEATHSIG(SIGTERM)` (and exits immediately if already reparented to PID 1) so even `kill -9` on the Tauri window terminates the spawned backend cleanly, matching Windows `taskkill /T /F` tree cleanup.
+
+- **Silent startup port during first-run downloads.** `create_app` schedules warming in a background task (`state.start_warm()`) before uvicorn finishes binding `:8004`, so `/health` immediately responds with `warming: true` instead of appearing unreachable while weights download.
+
+#### Install
+
+- **Linux (Debian / Ubuntu):** `sudo apt install ./VoiceRT_0.0.1_amd64.deb`
+- **Windows:** run `VoiceRT_0.0.1_x64-setup.exe`
+- **From source (with local GPU support):** `uv sync`, then run `PYTHONPATH=. uv run python -m src.setup`, `PYTHONPATH=. uv run python -m src.models.download`, `PYTHONPATH=. uv run python -m src.server`, and `cd src/tauri && npm install && npm run tauri:dev`.
+
+#### Notes
+
+- **First-warm downloads:** packaged builds download about 600 MB of local speech weights (Kokoro-82M and Whisper-base) into app data (`HF_HOME`) on first boot; internet access is required once for that download and for cloud LLM turns.
+- **Provider API keys:** the default `groq` profile needs `GROQ_API_KEY` (stored via Settings → Providers in the OS keychain, environment variable, or repo `.env`); other cloud profiles require their own key.
+- **Packaged vs source models:** packaged installers ship CPU-only PyTorch (`VOICERT_LOCAL_LLM=0`, `VOICERT_ENABLE_BONSAI=0`), so local `qwen` (CUDA/Triton) and `bonsai` (27B Prism-fork `llama-server`) profiles are source-only.
+- **One GPU process at a time:** running two local GPU backends simultaneously on a 4 GB card risks CUDA OOM; `src/models/runtime/guard.py` enforces a single-tenant lock unless `VOICE_GUARD=0`.
+- **Unsigned installers and known gaps:** `.deb` and `.exe` installers are unsigned (expect SmartScreen or unknown-publisher prompts) with no auto-updater yet; `/deep` does not trigger background session titling (`_maybe_title` runs on `/term`); and `src/setup.py` seeds `~/.config/voicert/skills` while `skill()` currently scans `<repo>/skills`, `$VOICE_WORKDIR/skills`, and `~/.config/opencode/skills`.
+- **Requirements:** Linux x86_64 with glibc and WebKitGTK for the desktop shell, or Windows 10/11 x64; source installs need Python 3.12, `uv`, Node 22, and Rust. A CUDA GPU is optional for cloud-only use.

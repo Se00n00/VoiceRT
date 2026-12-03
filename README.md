@@ -170,8 +170,12 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 ## Changelog
 
-**Version 0.1.0** — First Light — 2026-12-02
-- `features` real-time voice loop, Kokoro TTS with 54 voices across 9 languages, agentic planner with 28 MCP tools, persistent L1/L2/L3 memory, Tauri desktop shell, bundled CPython runtime, cloud LLM profiles, and Linux/Windows installers.
-- `bugs patched` packaged-only warm failure from the eager Kokoro import; orphaned backend after the app exits.
+**v0.0.1 — First Light — Dec 3, 2026**
 
-Full history: [docs/CHANGELOG.md](docs/CHANGELOG.md).
+- **Voice** — four-leg Silero VAD → Whisper-base STT → LLM → Kokoro-82M TTS loop with clause-streamed audio, 54 voices across 9 languages, full-duplex WebRTC calls, barge-in, and a fast single-shot lane measured at 551 ms TTFA on a 4 GB laptop GPU.
+- **Agent harness** — one planner with tag-narrowed specialists, 10 middleware layers, 28 MCP tools behind deny/confirm gates, Docker turn sandboxing, and three-tier L1/L2/L3 memory with SQLite sessions.
+- **Models** — fused Triton Qwen3-0.6B, a 27B Ternary Bonsai sidecar, seven cloud LLM profiles, live hot-swap, and OS-keychain API keys.
+- **Desktop & packaging** — Tauri 2 app on `:8004` with dictation, metrics, sessions, and a WebRTC overlay; relocatable CPython 3.12 runtime and native Linux `.deb` / Windows `.exe` installers.
+- **License** — source-available under the Business Source License 1.1, converting to Apache 2.0 on 2030-12-31.
+
+Full feature list, install steps, fixes, and known gaps: [docs/CHANGELOG.md](docs/CHANGELOG.md).

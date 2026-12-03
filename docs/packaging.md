@@ -51,7 +51,7 @@ when the app exits. Logs go to `<app data>/logs/backend.log`.
 
 ## Version bump
 
-The version is duplicated in four places; change them together:
+The version is duplicated in five places; change them together:
 
 | File | Field |
 |---|---|
@@ -59,11 +59,12 @@ The version is duplicated in four places; change them together:
 | `src/tauri/package.json` | `version` — `npm version X --no-git-tag-version` in `src/tauri` also updates `package-lock.json` |
 | `src/tauri/src-tauri/Cargo.toml` | `[package] version` — `Cargo.lock` follows on the next `cargo check` |
 | `pyproject.toml` | `[project] version` |
+| `uv.lock` | `[[package]] voice-pipeline` version — refresh with `uv lock` |
 
-Then add the release to `docs/CHANGELOG.md`, commit, tag `vX.Y.Z` (the tag
-must match `tauri.conf.json`), and push the tag. Tags are immutable: never
-move one, bump the version instead. Build after tagging; the bundled
-`VERSION` stamp is `git describe` at build time.
+Then add the release to `docs/CHANGELOG.md` as `### vX.Y.Z — Mon D, YYYY`,
+commit, tag `vX.Y.Z` (the tag must match `tauri.conf.json`), and push the tag.
+Tags are immutable: never move one, bump the version instead. Build after
+tagging; the bundled `VERSION` stamp is `git describe` at build time.
 
 ## Changelog and release notes
 

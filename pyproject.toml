@@ -1,6 +1,6 @@
 [project]
 name = "voice-pipeline"
-version = "0.1.0"
+version = "0.0.1"
 description = "VoiceRT: local voice pipeline and long-running agent"
 readme = "README.md"
 requires-python = ">=3.12"

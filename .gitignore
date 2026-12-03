@@ -45,6 +45,9 @@ COMPLETE.md
 # local harness plan (keep local only)
 PLAN.md
 
+# changelog inspiration notes (keep local only)
+INSPIRATION.md
+
 # test suites run locally, not versioned
 tests/
 test.py
