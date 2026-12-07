@@ -1,0 +1,86 @@
+name: Bug report
+description: Something broke, crashed, or behaved unexpectedly.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please search existing issues first and
+        remove API keys, tokens, or private audio from anything you paste.
+
+  - type: input
+    id: version
+    attributes:
+      label: VoiceRT version
+      description: Shown in Settings or in the installer filename.
+      placeholder: "0.0.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install VoiceRT?
+      options:
+        - Linux .deb
+        - Windows .exe
+        - From source
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: Distro and version, or Windows version.
+      placeholder: "Ubuntu 24.04 / Windows 11 24H2"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior you saw.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: One step per line. Include the prompt or audio if it matters.
+      placeholder: |
+        1. Open VoiceRT
+        2. Switch to model ...
+        3. Say ...
+        4. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots, or recordings
+      description: Paste `backend.log`, attach a screenshot, or link to a recording.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed API keys, tokens, and private audio from this report.
+          required: true

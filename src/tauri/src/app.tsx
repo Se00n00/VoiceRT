@@ -1,3 +1,4 @@
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { AskCard, Greeting, Transcript, suggestTypo, type AgentMode, type BrainMode, type Msg, type Perf } from "./components/Hero.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
@@ -17,6 +18,10 @@ const newSessionId = () => `ses_${uid()}${uid().slice(0, 2)}`;
 // Pinned offline sample session: the whole sample conversation, no backend.
 const SAMPLE_SID = "sample";
 const SAMPLE_NAME = "Sample conversation";
+const FEEDBACK_URLS = {
+  bug: "https://github.com/Se00n00/VoiceRT/issues/new?template=bug_report.yml",
+  feature: "https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml",
+} as const;
 
 function fmtDur(s: number): string {
   const h = Math.floor(s / 3600);
@@ -269,6 +274,16 @@ export function App() {
       else await w.toggleMaximize();
     } catch {
       /* browser preview — no window to manage */
+    }
+  }
+
+  async function openFeedback(kind: keyof typeof FEEDBACK_URLS): Promise<void> {
+    const url = FEEDBACK_URLS[kind];
+    try {
+      if (isTauri()) await openUrl(url);
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      push("err", `feedback: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
@@ -1445,6 +1460,35 @@ export function App() {
                     setSettingsOpen(false);
                   }}
                 />
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">Feedback</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    title="Open the bug report form on GitHub"
+                    onClick={() => void openFeedback("bug")}
+                    class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/[0.03] px-3 py-3 text-[11px] text-white/75 ring-1 ring-white/10 transition hover:bg-white/[0.07] hover:text-white"
+                  >
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="6" y="6" width="12" height="12" rx="6" />
+                      <path d="M8 9h8M8 13h8M9 5l1 2M15 5l-1 2M4 10h2M18 10h2M4 14h2M18 14h2M9 18l-1 2M15 18l1 2" />
+                    </svg>
+                    <span>Report a bug</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Open the feature request form on GitHub"
+                    onClick={() => void openFeedback("feature")}
+                    class="flex flex-col items-center justify-center gap-1.5 rounded-xl bg-white/[0.03] px-3 py-3 text-[11px] text-white/75 ring-1 ring-white/10 transition hover:bg-white/[0.07] hover:text-white"
+                  >
+                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5.9 1.2.9 2v.1h5.2v-.1c0-.8.3-1.5.9-2A6 6 0 0 0 12 3z" />
+                    </svg>
+                    <span>Request a feature</span>
+                  </button>
+                </div>
+                <p class="-mt-0.5 text-[11px] text-white/45">Opens a GitHub issue form in your browser.</p>
               </div>
             </div>
           </div>

@@ -15,6 +15,7 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@paper-design/shaders": "^0.0.81",
     "@tauri-apps/api": "^2.1.1",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "solid-js": "1.9.12",

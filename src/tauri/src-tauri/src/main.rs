@@ -12,6 +12,7 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let state = backend::BackendState::new();
             if let Err(err) = backend::spawn(app.handle(), &state) {

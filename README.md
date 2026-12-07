@@ -168,6 +168,12 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 ```
 
 
+## Feedback
+
+- **In the app:** open **Settings → Feedback** to report a bug or request a feature.
+- **From GitHub:** [Open a bug report](https://github.com/Se00n00/VoiceRT/issues/new?template=bug_report.yml) or [request a feature](https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml).
+- **Need help?** Read the [docs](docs/README.md) or [ask on X](https://x.com/Se00n001).
+
 ## Changelog
 
 **v0.0.1 — First Light — Dec 3, 2026**

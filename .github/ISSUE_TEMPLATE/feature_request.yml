@@ -1,0 +1,68 @@
+name: Feature request
+description: Suggest a capability, workflow, or integration for VoiceRT.
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Describe the problem first, then the change you want.
+        Please search existing issues before opening a new one.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Voice pipeline (VAD / STT / TTS)
+        - Agent harness (planner / tools / policy)
+        - Memory and sessions
+        - Desktop UI
+        - Models and backends
+        - Packaging and installers
+        - Documentation
+        - Something else
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What is hard, missing, or slow today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should VoiceRT do instead? Keep it concrete if you can.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other tools, workarounds, or designs you have tried.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Extra context
+      description: Screenshots, links, benchmarks, or examples that help.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I am willing to help test or implement this if useful.
+          required: false

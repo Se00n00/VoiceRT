@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/Se00n00/VoiceRT/tree/main/docs
+    about: Setup, architecture, API references, packaging, and changelog.
+  - name: Questions and quick ideas
+    url: https://x.com/Se00n001
+    about: Ask a question or share an idea on X/Twitter.
