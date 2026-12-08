@@ -202,6 +202,52 @@ export async function switchModel(name: string): Promise<{ kind: string; current
   return json(r);
 }
 
+export type DownloadPack = {
+  id: string;
+  category: string;
+  label: string;
+  repo: string;
+  desc: string;
+  size_bytes: number;
+  installed: boolean;
+  activate: { profile?: string; packing?: string };
+  available: boolean;
+  active: boolean;
+  state: string;
+  progress: number;
+  bytes_done: number;
+  bytes_total: number;
+  error: string;
+};
+
+export type ModelsPayload = {
+  categories: { id: string; label: string }[];
+  models: DownloadPack[];
+};
+
+export async function getModels(): Promise<ModelsPayload> {
+  const r = await fetch(`${API}/models`);
+  return json(r);
+}
+
+export async function downloadModel(id: string): Promise<{ kind: string; id?: string; state?: string; message?: string }> {
+  const r = await fetch(`${API}/models/download`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  return json(r);
+}
+
+export async function activateModel(id: string): Promise<{ kind: string; current?: string; label?: string; active?: boolean; message?: string }> {
+  const r = await fetch(`${API}/models/activate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  });
+  return json(r);
+}
+
 export type BrainMode = "voice" | "harness";
 
 export async function getBrain(): Promise<{ mode: string }> {

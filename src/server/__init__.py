@@ -23,6 +23,9 @@ Endpoints (see ``src/server/routes/`` for the handlers):
 - ``GET /keys`` — per-provider stored flags (never values)
 - ``POST /keys`` {provider, key} — store one key in the OS keychain
 - ``DELETE /keys/{provider}`` — remove one key from the OS keychain
+- ``GET /models`` — local pack catalog with installed/download state
+- ``POST /models/download`` {id} — start one background pack download
+- ``POST /models/activate`` {id} — switch the LLM profile a pack backs
 - ``GET /metrics`` — uptime, turns, resources, health, context, legs, policy
 """
 
@@ -33,6 +36,7 @@ from . import state
 from .routes import (
     chat_router,
     keys_router,
+    models_router,
     sessions_router,
     system_router,
     talk_router,
@@ -60,6 +64,7 @@ def create_app(agent=None):
     app.include_router(chat_router)
     app.include_router(talk_router)
     app.include_router(keys_router)
+    app.include_router(models_router)
 
     @app.on_event("startup")
     async def _warm():

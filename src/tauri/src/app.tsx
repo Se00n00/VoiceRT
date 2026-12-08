@@ -6,6 +6,7 @@ import { DitherBg } from "./components/DitherBg.js";
 import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { CustomProviderPick } from "./components/Keys.js";
+import { ModelsPanel } from "./components/ModelsPanel.js";
 import { WarpOrb } from "./components/WarpOrb.js";
 import collapseSvg from "./assets/collapse.svg?raw";
 import expandSvg from "./assets/expand.svg?raw";
@@ -1428,7 +1429,7 @@ export function App() {
       <Show when={settingsOpen()}>
         <div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={() => setSettingsOpen(false)}>
           <div
-            class="w-full max-w-md overflow-hidden rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur"
+            class="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur"
             onClick={(e) => e.stopPropagation()}
           >
             <div class="flex items-center justify-between px-4 pb-1 pt-3.5">
@@ -1458,6 +1459,16 @@ export function App() {
                   onSelect={(name) => {
                     void sendText(`/model ${name}`);
                     setSettingsOpen(false);
+                  }}
+                />
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">Models</p>
+                <p class="-mt-1 text-[11px] text-white/45">Download the local weights each leg needs into the app cache.</p>
+                <ModelsPanel
+                  onActivated={(name) => {
+                    setModelCurrent(name);
+                    saveModel(name);
                   }}
                 />
               </div>

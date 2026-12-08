@@ -251,7 +251,7 @@ def visible_profiles() -> dict:
 DEFAULT_MODEL = "groq"
 """Boot profile (groq/oss-120b); falls back to qwen without a key."""
 
-_current_model = {"name": DEFAULT_MODEL}
+_current_model = {"name": DEFAULT_MODEL, "packing": ""}
 
 
 # Brain mode: "voice" runs the full voice agent (voice pipeline on top of
@@ -260,7 +260,7 @@ _current_model = {"name": DEFAULT_MODEL}
 # MODEL_PROFILES) is shared by both brains. The harness brain defaults to
 # groq: entering it stashes the voice brain's model in "prev_model" and
 # auto-switches, leaving it restores the stash.
-_brain = {"mode": "voice", "prev_model": ""}
+_brain = {"mode": "voice", "prev_model": "", "prev_packing": ""}
 
 
 def get_brain_mode() -> str:
@@ -294,12 +294,15 @@ async def switch_brain_mode(mode: str) -> dict:
         if name == "harness":
             if (_current_model.get("name") or "") != "groq":
                 _brain["prev_model"] = str(_current_model.get("name") or "")
+                _brain["prev_packing"] = str(_current_model.get("packing") or "")
                 out["model"] = await switch_model("groq")
         else:
             prev = str(_brain.get("prev_model") or "")
+            prev_pack = str(_brain.get("prev_packing") or "")
             _brain["prev_model"] = ""
+            _brain["prev_packing"] = ""
             if prev and profile_available(prev) and (_current_model.get("name") or "") == "groq":
-                out["model"] = await switch_model(prev)
+                out["model"] = await switch_model(prev, packing=prev_pack)
     except Exception as exc:
         out["model"] = {"kind": "error", "message": str(exc)[:200]}
     return out
@@ -309,7 +312,12 @@ def _build_llm(profile: dict):
     """Construct (unwarmed) LLM leg for a profile. Monkeypatched in tests."""
     from src.models.llm import LlmConfig, LlmModel
 
-    cfg = LlmConfig(model=profile["model"], backend=profile.get("backend", "qwen"))
+    cfg = LlmConfig(
+        model=profile["model"],
+        backend=profile.get("backend", "qwen"),
+        **({"bonsai_packing": profile["bonsai_packing"]}
+           if profile.get("bonsai_packing") else {}),
+    )
     return LlmModel(cfg)
 
 
@@ -525,13 +533,14 @@ async def _switch_to_cloud(name: str, profile: dict, agent) -> dict:
     except Exception:
         pass
     _current_model["name"] = name
+    _current_model["packing"] = ""
     out = {"kind": "ok", "current": name, "label": profile["label"]}
     if compact_note:
         out["compacted"] = compact_note
     return out
 
 
-async def switch_model(name: str) -> dict:
+async def switch_model(name: str, packing: str = "") -> dict:
     """Hot-swap the LLM leg. Keeps sessions/TTS/STT/VAD. Never raises."""
     name = str(name or "").strip().lower()
     profile = MODEL_PROFILES.get(name)
@@ -544,11 +553,20 @@ async def switch_model(name: str) -> dict:
     if not profile.get("ready"):
         return {"kind": "error",
                 "message": f"{profile['label']} not switchable yet: {profile['desc']}"}
-    if name == _current_model.get("name"):
+    profile = dict(profile)
+    want_pack = ""
+    if str(profile.get("backend", "") or "").lower() == "bonsai":
+        want_pack = str(packing or profile.get("bonsai_packing") or "ptq1_0")
+        profile["bonsai_packing"] = want_pack
+    if (name == _current_model.get("name")
+            and (not want_pack
+                 or want_pack == (_current_model.get("packing") or "ptq1_0"))):
         return {"kind": "ok", "current": name, "note": "already active"}
     lock = _lock()
     async with lock:
-        if name == _current_model.get("name"):
+        if (name == _current_model.get("name")
+                and (not want_pack
+                     or want_pack == (_current_model.get("packing") or "ptq1_0"))):
             return {"kind": "ok", "current": name, "note": "already active"}
         agent = get_agent()
         try:
@@ -620,6 +638,7 @@ async def switch_model(name: str) -> dict:
         except Exception:
             pass
         _current_model["name"] = name
+        _current_model["packing"] = want_pack
         out = {"kind": "ok", "current": name, "label": profile["label"]}
         if compact_note:
             out["compacted"] = compact_note
@@ -651,6 +670,7 @@ def _apply_default_profile(agent) -> None:
                 backend, str(profile.get("model", "") or ""))
         except SystemExit:
             _current_model["name"] = "qwen" if qwen_available() else "groq"
+            _current_model["packing"] = ""
             return
         except Exception:
             return
@@ -660,6 +680,7 @@ def _apply_default_profile(agent) -> None:
         except Exception:
             agent.llm, agent.chat_model = old_llm, old_chat
             _current_model["name"] = "qwen" if qwen_available() else "groq"
+            _current_model["packing"] = ""
             return
         agent.worker.warmed = True
     except Exception:
