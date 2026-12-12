@@ -7,6 +7,7 @@ import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { CustomProviderPick } from "./components/Keys.js";
 import { ModelsPanel } from "./components/ModelsPanel.js";
+import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
 import { WarpOrb } from "./components/WarpOrb.js";
 import collapseSvg from "./assets/collapse.svg?raw";
 import expandSvg from "./assets/expand.svg?raw";
@@ -186,6 +187,7 @@ export function App() {
     if (!trimmed) return;
     push(who, trimmed);
     touchRecent(sessionId(), sessionName());
+    if (activeProject()) addCurrentToProject(activeProject()!);
   }
   let recTimer = 0;
   const [metricsOpen, setMetricsOpen] = createSignal(false);
@@ -197,6 +199,8 @@ export function App() {
   const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
   const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [recents, setRecents] = createSignal<Recent[]>(loadRecents());
+  const [projects, setProjects] = createSignal<Project[]>(ProjectStore.load());
+  const [activeProject, setActiveProject] = createSignal<string | null>(ProjectStore.loadActive());
   const [hist, setHist] = createSignal<{ vram: number; gpu: number; cpu: number; ctx: number }[]>([]);
   const [theme, setTheme] = createSignal<"dark" | "light">(
     (() => {
@@ -228,6 +232,59 @@ export function App() {
       }
       return next;
     });
+    setProjects((ps) => {
+      const next = ProjectStore.touch(ps, id, name);
+      if (next !== ps) ProjectStore.save(next);
+      return next;
+    });
+  }
+
+  /** Persist the project list and update the bar. */
+  function commitProjects(next: Project[]): void {
+    setProjects(next);
+    ProjectStore.save(next);
+  }
+
+  /** Select a project (or null) as the default home for new chats. */
+  function selectProject(id: string | null): void {
+    setActiveProject(id);
+    ProjectStore.saveActive(id);
+  }
+
+  /** Create a project and point new chats at it. */
+  function createProject(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const project: Project = { id: ProjectStore.newId(), name: trimmed, ts: Date.now(), sessions: [] };
+    commitProjects([project, ...projects()]);
+    selectProject(project.id);
+    push("sys", `project created: ${trimmed}`);
+  }
+
+  /** Rename a project in place. */
+  function renameProject(id: string, name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    commitProjects(projects().map((p) => (p.id === id ? { ...p, name: trimmed } : p)));
+  }
+
+  /** Delete a project; its chats stay in recents. */
+  function deleteProject(id: string): void {
+    const name = projects().find((p) => p.id === id)?.name ?? id;
+    commitProjects(projects().filter((p) => p.id !== id));
+    if (activeProject() === id) selectProject(null);
+    push("sys", `project deleted: ${name} (chats stay in recents)`);
+  }
+
+  /** Put the current chat into a project (no-op when already there). */
+  function addCurrentToProject(id: string): void {
+    if (projects().some((p) => p.id === id && p.sessions.some((s) => s.id === sessionId()))) return;
+    commitProjects(ProjectStore.assign(projects(), id, { id: sessionId(), name: sessionName(), ts: Date.now() }));
+  }
+
+  /** Drop a chat from a project without deleting its session. */
+  function removeProjectSession(projectId: string, sid: string): void {
+    commitProjects(ProjectStore.removeSession(projects(), projectId, sid));
   }
 
   async function switchRecent(id: string): Promise<void> {
@@ -652,6 +709,7 @@ export function App() {
     setBusy(true);
     setPhase("working");
     touchRecent(sessionId(), sessionName());
+    if (activeProject()) addCurrentToProject(activeProject()!);
     // New question goes to the top: the previous turn scrolls out above it,
     // then the answer streams in below and follows to its final words.
     scrollToQuestion(qid);
@@ -712,6 +770,7 @@ export function App() {
       setMsgs([]);
       setStreamId(null);
       touchRecent(sid, "New session");
+      if (activeProject()) addCurrentToProject(activeProject()!);
       push("sys", `fresh session ${sid}`);
     } else if (cmd === "/clear") {
       setMsgs([]);
@@ -1008,6 +1067,18 @@ export function App() {
           onPasteClipboard={() => void pasteClipboard()}
           ctx={ctxPct()}
           sessionLabel={sessionName()}
+        />
+        <ProjectBar
+          projects={projects()}
+          activeId={activeProject()}
+          current={{ id: sessionId(), name: sessionName() }}
+          onSelect={selectProject}
+          onCreate={createProject}
+          onRename={renameProject}
+          onDelete={deleteProject}
+          onAddCurrent={addCurrentToProject}
+          onRemoveSession={removeProjectSession}
+          onOpenSession={(sid) => void switchRecent(sid)}
         />
       </div>
     );
