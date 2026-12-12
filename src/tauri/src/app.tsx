@@ -1378,6 +1378,53 @@ export function App() {
                     + New
                   </button>
                 </div>
+                <Show when={projects().length > 0}>
+                  <div class="border-t border-white/10 px-1.5 pb-1 pt-1">
+                    <p class="px-1.5 py-1 text-[10px] uppercase tracking-widest text-white/40">Projects</p>
+                    <For each={projects()}>
+                      {(p) => (
+                        <details class="group/p rounded-xl" open={activeProject() === p.id}>
+                          <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-xl px-2 py-1.5 text-xs text-white/80 transition hover:bg-white/10 [&::-webkit-details-marker]:hidden">
+                            <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M2.5 5.5h5l1.5 2h8.5v8h-15z" />
+                            </svg>
+                            <span class="truncate">{p.name}</span>
+                            <Show when={activeProject() === p.id}>
+                              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" title="New chats land here" />
+                            </Show>
+                            <span class="ml-auto font-mono text-[10px] text-white/35">{p.sessions.length}</span>
+                            <svg viewBox="0 0 16 16" class="h-3 w-3 shrink-0 transition-transform group-open/p:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                              <path d="M4 6l4 4 4-4" />
+                            </svg>
+                          </summary>
+                          <Show
+                            when={p.sessions.length > 0}
+                            fallback={<p class="py-1 pl-8 pr-2 text-[11px] text-white/30">no chats yet</p>}
+                          >
+                            <div class="ml-4 border-l border-white/10 pl-1.5">
+                              <For each={p.sessions}>
+                                {(s) => (
+                                  <button
+                                    onClick={() => {
+                                      setConvOpen(false);
+                                      void switchRecent(s.id);
+                                    }}
+                                    class={`flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-white/10 ${
+                                      s.id === sessionId() ? "bg-white/10" : ""
+                                    }`}
+                                  >
+                                    <span class="truncate text-[11px] text-white/75">{s.name}</span>
+                                    <span class="truncate font-mono text-[9px] text-white/30">{s.id}</span>
+                                  </button>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+                        </details>
+                      )}
+                    </For>
+                  </div>
+                </Show>
                 <div class="thin-scroll max-h-52 overflow-y-auto p-1.5">
                   <Show when={recents().length === 0} fallback={
                     <For each={recents()}>
