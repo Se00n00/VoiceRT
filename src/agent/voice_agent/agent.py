@@ -54,6 +54,8 @@ class VoiceAgent(LongRunningAgent):
         cfg = config or VoiceAgentConfig()
         super().__init__(cfg.harness)
         self.cascade = CascadePipeline(cfg.cascade, self)
+        self.vad = self.cascade.vad
+        self.stt = self.cascade.stt
         self.tts = self.cascade.tts
         self.fast_voice = bool(cfg.fast_voice)
 
