@@ -32,5 +32,5 @@ TITLE_FEWSHOT = [
 ]
 
 # Two words is the whole output. Anything longer is the model ignoring the
-# format rather than thinking, same reasoning as BOOLEAN_MAX_TOKENS.
+# format rather than thinking.
 TITLE_MAX_TOKENS = 12

@@ -26,10 +26,9 @@ voice-pipeline/
 │   │   ├── messages.py          # LC message/reply helpers
 │   │   ├── speech.py            # spoken caps + VRAM readout
 │   │   ├── specialists.py       # planner -> 3 simulated specialists
-│   │   ├── simtask.py           # depth-1 subtask cap (MAX_SUBTASKS = 6)
 │   │   ├── episodic.py          # L2 episodic store
 │   │   ├── middleware/          # session, memory, context, policy, trim, ...
-│   │   ├── prompts/             # core, handoff, memory, sim, todo
+│   │   ├── prompts/             # core, handoff, memory, todo
 │   │   └── AGENTS.md            # user-editable standing instructions
 │   ├── prompts/                 # shared prompts: base, voice, terminal, chat, ...
 │   ├── sandbox/                 # docker turn box
@@ -180,8 +179,7 @@ not inherit parent middleware.
 `create_deep_agent(subagents=...)` supplies the `task` transport: the
 description is the specialist's only context, and its final text returns
 as a `ToolMessage`. A specialist stack has no `task` tool, so recursion is
-impossible by construction; `MAX_SUBTASKS = 6` caps breadth
-(`src/agent/long_running/simtask.py`).
+impossible by construction.
 
 ## 1.7 Memory, titles, budgets
 

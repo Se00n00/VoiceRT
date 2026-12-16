@@ -17,7 +17,7 @@ Two deliberate differences from opencode:
   narration ("Sure! Here's a title: ..."), which is exactly what
   :func:`parse_title` strips.
 
-The few-shot pairs are not decoration, same as ``BOOLEAN_FEWSHOT``: a small
+The few-shot pairs are not decoration: a small
 model handed the format instruction alone reliably adds a preamble and
 punctuation, which then has to be parsed away.
 """
@@ -53,10 +53,9 @@ def _is_preamble(head: str) -> bool:
 def title_messages(text: str) -> list:
     """Prompt for the two-word title.
 
-    Deliberately no tool specs and no chat history, for the same reason as
-    :func:`src.agent.delegate.boolean_messages`: the question is about *this*
-    utterance, and handing the 0.6B a transcript makes it answer the last
-    turn instead of the request in front of it.
+    Deliberately no tool specs and no chat history: the question is about
+    *this* utterance, and handing the 0.6B a transcript makes it answer the
+    last turn instead of the request in front of it.
     """
     msgs = [{"role": "system", "content": TITLE_SYSTEM}]
     msgs.extend(TITLE_FEWSHOT)

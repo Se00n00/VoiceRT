@@ -90,7 +90,7 @@ flowchart LR
 |---|---|
 | Runtime | Python 3.13.12, torch 2.6.0+cu124, pydantic 2.13.5 |
 | Agent framework | deepagents 0.7.16 over langgraph 1.2.11, langchain-core 1.6.10 |
-| Server | FastAPI 0.141.1 + uvicorn, one backend on `:8004` (`src/server/__main__.py`, 8 routers) |
+| Server | FastAPI 0.141.1 + uvicorn, one backend on `:8004` (`src/server/__main__.py`, 10 routers) |
 | Desktop | Tauri + SolidJS 1.9.12, HTTP/WS to `127.0.0.1:8004`, no Tauri commands (pure fetch client) |
 | Local legs | Silero VAD (CPU ONNX), Whisper-base fused, Qwen3-0.6B fused Triton, Kokoro-82M, Bonsai 2 27B GGUF via Prism-fork llama-server on `:8081` |
 | Cloud legs | groq/gemini/anthropic/openai/openrouter/deepseek/openai_compat via langchain provider packages + `OPENAI_COMPAT_*` env |
@@ -125,7 +125,7 @@ time (`asyncio.Lock` + contender queue); one GPU process at a time.
 ## 6. Verified facts vs assumptions and unknowns
 
 Verified (read the file): entry command and `:8004` single backend;
-8 routers; Tauri pure-fetch client; all leg classes and backends;
+10 routers; Tauri pure-fetch client; all leg classes and backends;
 guard VRAM table; keychain→`.env` chain; groq default with qwen
 fallback (`src/server/state.py`); front-model removal (no
 `front_llm`/`delegate_cfg` in code).
@@ -138,16 +138,14 @@ Unknowns: full `eval/` cost on this box; sidecar `:8081` canonical
 ownership (spawned by warm vs externally managed); behavior with two
 concurrent voice sessions on 4GB VRAM.
 
-## 7. Flagged architectural problems (not fixed)
+## 7. Resolved architectural problems
 
-This file is the current architecture map.
-
-1. **Orphaned modules**: `src/agent/delegate.py`,
-   `src/agent/prompts/delegate.py`, `configs/delegate.yaml` have no
-   importers since the front removal.
-2. **Two provider homes**: `src/agent/cloud_models.py` was deleted in
-   favor of `src/models/provider.py` (uncommitted at write time) —
-   until that lands, both exist.
+1. **Orphaned modules removed** (2026-12-16): `src/agent/delegate.py`,
+   `src/agent/prompts/delegate.py`, `src/agent/long_running/simtask.py`
+   plus its prompts, `engine/inference_engine.py`, and the unwired
+   `verifier/` duplicate of `src/agent/mcp` — no importers existed.
+2. **Two provider homes resolved**: `src/agent/cloud_models.py` is gone;
+   `src/models/provider.py` is the only provider home.
 
 ## 8. Dependency rules
 

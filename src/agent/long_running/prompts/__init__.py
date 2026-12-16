@@ -5,7 +5,6 @@
 - :mod:`src.agent.long_running.prompts.handoff` — specialist role prompts.
 - :mod:`src.agent.long_running.prompts.todo` — TodoListMiddleware contract.
 - :mod:`src.agent.long_running.prompts.memory` — L2/L3 memory injection headers.
-- :mod:`src.agent.long_running.prompts.sim` — legacy Sim-Agent templates.
 
 Shared prompts (base, voice, terminal, chat, memory) stay in
 ``src.agent.prompts``.
@@ -25,14 +24,6 @@ from src.agent.long_running.prompts.memory import (
     PAST_EPISODES_HEADER,
     USER_FACTS_HEADER,
 )
-from src.agent.long_running.prompts.sim import (
-    FINAL_COMPOSE_TEMPLATE,
-    MAX_SUBTASKS,
-    PLAN_PROMPT,
-    SUBTASK_ENVELOPE_TEMPLATE,
-    SUBTASK_HEAD_TEMPLATE,
-    SYSTEM_SLIVER,
-)
 from src.agent.long_running.prompts.todo import TODO_SYSTEM_PROMPT, TODO_TOOL_DESCRIPTION
 
 __all__ = [
@@ -46,10 +37,4 @@ __all__ = [
     "TODO_TOOL_DESCRIPTION",
     "PAST_EPISODES_HEADER",
     "USER_FACTS_HEADER",
-    "SYSTEM_SLIVER",
-    "PLAN_PROMPT",
-    "MAX_SUBTASKS",
-    "SUBTASK_HEAD_TEMPLATE",
-    "FINAL_COMPOSE_TEMPLATE",
-    "SUBTASK_ENVELOPE_TEMPLATE",
 ]
