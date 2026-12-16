@@ -21,9 +21,8 @@ import numpy as np
 
 
 def build_agent(args):
-    from src.cascade import CascadeConfig
-    from src.long_running import LongRunningConfig
-    from src.main import VoiceAgent, VoiceAgentConfig
+    from src.agent.long_running import LongRunningConfig
+    from src.agent.voice_agent import CascadeConfig, VoiceAgent, VoiceAgentConfig
     from src.models.llm import LlmConfig
     from src.models.tts import TtsConfig
 

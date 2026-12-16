@@ -43,8 +43,8 @@ NOISE = [
 
 
 async def run_condition(llm_cfg, mem_cfg, tag, workdir):
-    from src.long_running import LongRunningConfig
-    from src.main import VoiceAgent, VoiceAgentConfig
+    from src.agent.long_running import LongRunningConfig
+    from src.agent.voice_agent import VoiceAgent, VoiceAgentConfig
 
     cfg = VoiceAgentConfig(harness=LongRunningConfig(
         llm=llm_cfg, work_dir=workdir, speak_text_turns=False,

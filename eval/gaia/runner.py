@@ -29,15 +29,16 @@ async def _probe_leg(model, backend, allow_cpu):
 
 
 def _build_task_agent(model, backend, workdir, allow_cpu):
-    from src.main import VoiceAgent, VoiceAgentConfig
+    from src.agent.long_running import LongRunningConfig
+    from src.agent.voice_agent import VoiceAgent, VoiceAgentConfig
     from src.models.llm import LlmConfig
 
     device = "cpu" if allow_cpu else "cuda"
-    return VoiceAgent(VoiceAgentConfig(
+    return VoiceAgent(VoiceAgentConfig(harness=LongRunningConfig(
         llm=LlmConfig(model=model, backend=backend, device=device),
         work_dir=workdir,
         recursion_limit=25,
-    ))
+    )))
 
 
 async def _run_one(agent, prompt, session_id, timeout_s):
