@@ -48,6 +48,9 @@ PLAN.md
 # changelog inspiration notes (keep local only)
 INSPIRATION.md
 
+# layer map (keep local only)
+LAYERS.md
+
 # test suites run locally, not versioned
 tests/
 test.py
