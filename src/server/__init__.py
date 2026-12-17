@@ -6,6 +6,10 @@ process (same 4GB GPU).
 
 Endpoints (see ``src/server/routes/`` for the handlers):
 - ``GET /health`` — {ok, agent_loaded, missing, warming, warm_error}
+- ``GET /net`` — {lan, port, addresses} for connecting phones on the LAN
+- ``POST /pair/new`` — one-time QR pairing link (local desktop only)
+- ``POST /pair/claim`` {token, device} — exchange code for a phone token
+- LAN clients need a paired token (``/health`` and ``/pair/claim`` are public)
 - ``GET /model`` — {current, available:[{name, model, backend, desc, ready}]}
 - ``POST /model/switch`` {name} — hot-swap the LLM leg (VRAM-safe)
 - ``GET /brain`` — {mode, available} (voice agent vs LLM-harness-only)
@@ -26,6 +30,9 @@ Endpoints (see ``src/server/routes/`` for the handlers):
 - ``GET /models`` — local pack catalog with installed/download state
 - ``POST /models/download`` {id} — start one background pack download
 - ``POST /models/activate`` {id} — switch the LLM profile a pack backs
+- ``GET /profile`` — local user profile (name, about)
+- ``POST /profile`` {name, about} — save the local user profile
+- ``GET /update`` — running version vs latest GitHub release
 - ``GET /metrics`` — uptime, turns, resources, health, context, legs, policy
 """
 
@@ -33,14 +40,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import state
+from .auth import RemoteAuthMiddleware
 from .routes import (
     chat_router,
     keys_router,
     models_router,
+    pair_router,
+    profile_router,
     sessions_router,
     system_router,
     talk_router,
     turns_router,
+    update_router,
     voice_router,
 )
 
@@ -57,6 +68,7 @@ def create_app(agent=None):
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(RemoteAuthMiddleware)
     app.include_router(system_router)
     app.include_router(sessions_router)
     app.include_router(voice_router)
@@ -65,6 +77,9 @@ def create_app(agent=None):
     app.include_router(talk_router)
     app.include_router(keys_router)
     app.include_router(models_router)
+    app.include_router(pair_router)
+    app.include_router(profile_router)
+    app.include_router(update_router)
 
     @app.on_event("startup")
     async def _warm():

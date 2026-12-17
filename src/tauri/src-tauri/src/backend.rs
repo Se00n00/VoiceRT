@@ -103,6 +103,8 @@ pub fn spawn(app: &AppHandle, state: &BackendState) -> Result<(), String> {
     let mut cmd = Command::new(&python);
     cmd.arg("-m")
         .arg("src.server")
+        .arg("--host")
+        .arg("0.0.0.0")
         .current_dir(&backend)
         .env("PYTHONPATH", pythonpath)
         .env("PYTHONDONTWRITEBYTECODE", "1")

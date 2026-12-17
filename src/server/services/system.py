@@ -7,6 +7,7 @@ Used by: src.server.routes.system.
 
 import asyncio
 import os
+import socket
 import time
 
 import psutil
@@ -229,6 +230,41 @@ def _legs_payload(agent) -> dict:
         model = {"name": "", "label": "", "backend": ""}
     return {"legs": _leg_labels(agent), "model": model,
             "policy": {"ops": ops, "deny": [], "confirm": ops}}
+
+
+def _lan_addresses() -> list:
+    """Non-loopback IPv4 addresses of this host, best effort.
+
+    ..
+    """
+    out: list = []
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = str(info[4][0])
+            if ip and not ip.startswith("127.") and ip not in out:
+                out.append(ip)
+    except OSError:
+        pass
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.168.1.1", 80))
+            ip = str(s.getsockname()[0])
+            if ip and not ip.startswith("127.") and ip not in out:
+                out.append(ip)
+    except OSError:
+        pass
+    return out
+
+
+def net_info(bound_host: str = "127.0.0.1", port: int = 8004) -> dict:
+    """Whether this backend listens on the LAN plus its phone-reachable URLs.
+
+    ..
+    """
+    host = os.environ.get("VOICERT_BIND_HOST", bound_host)
+    lan = str(host) in ("0.0.0.0", "::", "")
+    return {"lan": lan, "port": port,
+            "addresses": [f"http://{ip}:{port}" for ip in _lan_addresses()]}
 
 
 def health() -> dict:

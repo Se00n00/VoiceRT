@@ -143,9 +143,11 @@ export function VoiceModeView(props) {
           });
         }
         if (dead) return;
+        const headers = { "Content-Type": "application/json" };
+        if (props.authToken) headers.Authorization = `Bearer ${props.authToken}`;
         const res = await fetch(`${props.apiBase}/talk/offer`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ sdp: pc.localDescription.sdp, sid: props.sid }),
         });
         if (!res.ok) {

@@ -18,22 +18,208 @@ export type TurnEvent =
   | { event: "cancelled"; ts?: number }
   | { event: string; [k: string]: unknown };
 
-export let API =
-  (import.meta.env.VITE_VOICE_BRIDGE as string | undefined) ??
-  (typeof localStorage !== "undefined" ? localStorage.getItem("voicert.bridge") : null) ??
-  "http://127.0.0.1:8004";
+const BRIDGE_KEY = "voicert.bridge";
+const TOKEN_KEY = "voicert.token";
 
-export function setAPI(url: string): void {
-  API = url.replace(/\/$/, "");
+function readStorage(key: string): string {
   try {
-    localStorage.setItem("voicert.bridge", API);
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
   } catch {
     /* ignore */
   }
 }
 
-function wsURL(): string {
-  return API.replace(/^http/, "ws");
+export function isAndroid(): boolean {
+  return typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+}
+
+export function isMobile(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+export function normalizeBridge(raw: string): string {
+  let s = String(raw || "").trim();
+  if (!s) return "";
+  if (!/^wss?:\/\//i.test(s) && !/^https?:\/\//i.test(s)) s = `http://${s}`;
+  s = s.replace(/^ws/i, "http").replace(/\/+$/, "");
+  const m = s.match(/^(https?:\/\/[^/]+)(\/.*)?$/i);
+  if (m && !/:\d+$/.test(m[1])) s = `${m[1]}:8004${m[2] ?? ""}`;
+  return s;
+}
+
+// Default: explicit env override, else saved PC address, else local desktop backend.
+function initialAPI(): string {
+  const env = import.meta.env.VITE_VOICE_BRIDGE as string | undefined;
+  if (env) return normalizeBridge(env);
+  const saved = readStorage(BRIDGE_KEY);
+  if (saved) return normalizeBridge(saved);
+  return isMobile() ? "" : "http://127.0.0.1:8004";
+}
+
+export let API = initialAPI();
+let TOKEN = readStorage(TOKEN_KEY);
+
+export function getAPI(): string {
+  return API;
+}
+
+export function getToken(): string {
+  return TOKEN;
+}
+
+export function setAPI(url: string): void {
+  API = normalizeBridge(url);
+  writeStorage(BRIDGE_KEY, API);
+}
+
+export function setToken(token: string): void {
+  TOKEN = String(token || "").trim();
+  writeStorage(TOKEN_KEY, TOKEN);
+}
+
+export function clearConnection(): void {
+  setAPI("");
+  setToken("");
+}
+
+export type PairLink = { base: string; token: string };
+
+export function parsePairLink(raw: string): PairLink | null {
+  const text = String(raw || "").trim();
+  if (!text) return null;
+  if (/^voicert:\/\//i.test(text)) {
+    try {
+      const u = new URL(text);
+      const base = normalizeBridge(u.searchParams.get("url") ?? u.searchParams.get("base") ?? "");
+      const token = String(u.searchParams.get("token") ?? u.searchParams.get("code") ?? "").trim();
+      return base && token ? { base, token } : null;
+    } catch {
+      return null;
+    }
+  }
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const u = new URL(text);
+      let token = u.searchParams.get("token") ?? u.searchParams.get("code") ?? "";
+      if (!token && u.hash) {
+        const hp = new URLSearchParams(u.hash.replace(/^#/, ""));
+        token = hp.get("token") ?? hp.get("code") ?? "";
+      }
+      if (!token.trim()) return null;
+      return { base: normalizeBridge(`${u.protocol}//${u.host}`), token: token.trim() };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers ?? {});
+  if (TOKEN) headers.set("Authorization", `Bearer ${TOKEN}`);
+  return fetch(`${API}${path}`, { ...init, headers });
+}
+
+export type PairInfo = {
+  kind: string;
+  token?: string;
+  display?: string;
+  base?: string;
+  link?: string;
+  addresses?: string[];
+  expires_in?: number;
+  message?: string;
+};
+
+export async function createPair(): Promise<PairInfo> {
+  const r = await apiFetch("/pair/new", { method: "POST" });
+  return json(r);
+}
+
+async function claimPair(
+  base: string,
+  code: string,
+): Promise<{ kind: string; token?: string; device_id?: string; name?: string; message?: string }> {
+  const target = normalizeBridge(base);
+  if (!target) return { kind: "error", message: "missing PC address" };
+  const token = String(code || "").trim();
+  if (!token) return { kind: "error", message: "missing pairing code" };
+  const device = `${isMobile() ? "Phone" : "Client"} ${(typeof navigator !== "undefined" ? navigator.platform : "")}`.trim();
+  try {
+    const r = await fetch(`${target}/pair/claim`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, device: device.slice(0, 60) }),
+    });
+    return await json(r);
+  } catch {
+    return {
+      kind: "error",
+      message: "can't reach that PC — check both devices are on the same Wi-Fi and VoiceRT is running",
+    };
+  }
+}
+
+export async function pairWithCode(
+  base: string,
+  code: string,
+): Promise<{ kind: string; bridge?: string; message?: string }> {
+  const target = normalizeBridge(base);
+  if (!target) return { kind: "error", message: "Enter your PC's address, e.g. 192.168.1.20:8004" };
+  const claimed = await claimPair(target, code);
+  if (claimed.kind !== "ok" || !claimed.token) {
+    return { kind: "error", message: claimed.message ?? "pairing failed" };
+  }
+  setAPI(target);
+  setToken(claimed.token);
+  return { kind: "ok", bridge: target };
+}
+
+export async function connectWithPair(raw: string): Promise<{ kind: string; bridge?: string; message?: string }> {
+  const parsed = parsePairLink(raw);
+  if (!parsed) {
+    return { kind: "error", message: "not a VoiceRT pairing QR — generate a new code on the PC" };
+  }
+  return pairWithCode(parsed.base, parsed.token);
+}
+
+export async function probeBridge(url: string, timeoutMs = 4000): Promise<boolean> {
+  const target = normalizeBridge(url);
+  if (!target) return false;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const r = await fetch(`${target}/health`, { signal: ctl.signal });
+    if (!r.ok) return false;
+    const j = (await r.json()) as { ok?: boolean };
+    return !!j.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getNet(): Promise<{ lan: boolean; port: number; addresses: string[] }> {
+  const r = await apiFetch("/net");
+  return json<{ lan: boolean; port: number; addresses: string[] }>(r);
+}
+
+function wsURL(path = ""): string {
+  const base = API.replace(/^http/, "ws");
+  if (!TOKEN) return `${base}${path}`;
+  const sep = path.includes("?") ? "&" : "?";
+  return `${base}${path}${sep}token=${encodeURIComponent(TOKEN)}`;
 }
 
 async function json<T>(r: Response): Promise<T> {
@@ -47,7 +233,7 @@ export async function health(): Promise<{
   warming?: boolean;
   warm_error?: string;
 }> {
-  const r = await fetch(`${API}/health`);
+  const r = await apiFetch(`/health`);
   const j = await json<{
     ok?: boolean;
     agent_loaded?: boolean;
@@ -72,7 +258,7 @@ export async function stt(
   const ctrl = new AbortController();
   const timer = window.setTimeout(() => ctrl.abort(), opts?.timeoutMs ?? 120000);
   try {
-    const r = await fetch(`${API}/term/stt`, {
+    const r = await apiFetch(`/term/stt`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pcm_b64: u8ToB64(pcm), sr }),
@@ -103,7 +289,7 @@ export function openSttStream(sr: number, events: SttStreamEvents): {
   stop: () => void;
   close: () => void;
 } {
-  const ws = new WebSocket(`${wsURL()}/term/stt-stream`);
+  const ws = new WebSocket(wsURL("/term/stt-stream"));
   let open = false;
   let closed = false;
   const queue: Uint8Array[] = [];
@@ -178,7 +364,7 @@ export function openSttStream(sr: number, events: SttStreamEvents): {
 }
 
 export async function say(text: string): Promise<{ kind: string; wav_b64?: string; sr?: number; message?: string }> {
-  const r = await fetch(`${API}/term/say`, {
+  const r = await apiFetch(`/term/say`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: text.slice(0, 500) }),
@@ -189,12 +375,12 @@ export async function say(text: string): Promise<{ kind: string; wav_b64?: strin
 export type ModelInfo = { name: string; label: string; backend: string; model: string; desc: string; ready: boolean; current: boolean };
 
 export async function getModel(): Promise<{ current: string; available: ModelInfo[] }> {
-  const r = await fetch(`${API}/model`);
+  const r = await apiFetch(`/model`);
   return json(r);
 }
 
 export async function switchModel(name: string): Promise<{ kind: string; current?: string; label?: string; message?: string }> {
-  const r = await fetch(`${API}/model/switch`, {
+  const r = await apiFetch(`/model/switch`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
@@ -226,12 +412,12 @@ export type ModelsPayload = {
 };
 
 export async function getModels(): Promise<ModelsPayload> {
-  const r = await fetch(`${API}/models`);
+  const r = await apiFetch(`/models`);
   return json(r);
 }
 
 export async function downloadModel(id: string): Promise<{ kind: string; id?: string; state?: string; message?: string }> {
-  const r = await fetch(`${API}/models/download`, {
+  const r = await apiFetch(`/models/download`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id }),
@@ -240,7 +426,7 @@ export async function downloadModel(id: string): Promise<{ kind: string; id?: st
 }
 
 export async function activateModel(id: string): Promise<{ kind: string; current?: string; label?: string; active?: boolean; message?: string }> {
-  const r = await fetch(`${API}/models/activate`, {
+  const r = await apiFetch(`/models/activate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id }),
@@ -248,15 +434,49 @@ export async function activateModel(id: string): Promise<{ kind: string; current
   return json(r);
 }
 
+export type UserProfile = { name: string; about: string };
+
+export async function getProfile(): Promise<{ kind: string; profile: UserProfile }> {
+  const r = await apiFetch(`/profile`);
+  return json(r);
+}
+
+export async function saveProfile(profile: UserProfile): Promise<{ kind: string; profile?: UserProfile; message?: string }> {
+  const r = await apiFetch(`/profile`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  return json(r);
+}
+
+export type UpdateInfo = {
+  kind: string;
+  current: string;
+  latest?: string;
+  tag?: string;
+  update_available?: boolean;
+  url?: string;
+  name?: string;
+  notes?: string;
+  published_at?: string;
+  message?: string;
+};
+
+export async function checkUpdate(refresh = false): Promise<UpdateInfo> {
+  const r = await apiFetch(`/update${refresh ? "?refresh=true" : ""}`);
+  return json(r);
+}
+
 export type BrainMode = "voice" | "harness";
 
 export async function getBrain(): Promise<{ mode: string }> {
-  const r = await fetch(`${API}/brain`);
+  const r = await apiFetch(`/brain`);
   return json(r);
 }
 
 export async function switchBrain(mode: string): Promise<{ kind: string; mode?: string; message?: string; model?: { kind?: string; current?: string; label?: string; message?: string } }> {
-  const r = await fetch(`${API}/brain/switch`, {
+  const r = await apiFetch(`/brain/switch`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ mode }),
@@ -271,14 +491,14 @@ export async function fetchHistory(sid: string): Promise<{
   title: string;
   messages: HistoryMsg[];
 }> {
-  const r = await fetch(`${API}/term/history?sid=${encodeURIComponent(sid)}`);
+  const r = await apiFetch(`/term/history?sid=${encodeURIComponent(sid)}`);
   return json(r);
 }
 
 export async function fetchTitle(sid: string): Promise<string> {
   if (!sid) return "";
   try {
-    const r = await fetch(`${API}/term/title?sid=${encodeURIComponent(sid)}`);
+    const r = await apiFetch(`/term/title?sid=${encodeURIComponent(sid)}`);
     const j = await json<{ title?: string }>(r);
     return String(j.title ?? "");
   } catch {
@@ -309,7 +529,7 @@ export type Metrics = {
 
 export async function getMetrics(sid = ""): Promise<Metrics> {
   const q = sid ? `?sid=${encodeURIComponent(sid)}` : "";
-  const r = await fetch(`${API}/metrics${q}`);
+  const r = await apiFetch(`/metrics${q}`);
   return json<Metrics>(r);
 }
 
@@ -320,7 +540,7 @@ export type KeyStatus = {
 };
 
 export async function getKeys(): Promise<KeyStatus> {
-  const r = await fetch(`${API}/keys`);
+  const r = await apiFetch(`/keys`);
   return json(r);
 }
 
@@ -328,7 +548,7 @@ export async function storeKey(
   provider: string,
   key: string,
 ): Promise<{ kind: string; message?: string }> {
-  const r = await fetch(`${API}/keys`, {
+  const r = await apiFetch(`/keys`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ provider, key }),
@@ -337,7 +557,7 @@ export async function storeKey(
 }
 
 export async function deleteKey(provider: string): Promise<{ kind: string; message?: string }> {
-  const r = await fetch(`${API}/keys/${encodeURIComponent(provider)}`, {
+  const r = await apiFetch(`/keys/${encodeURIComponent(provider)}`, {
     method: "DELETE",
   });
   return json(r);
@@ -361,7 +581,7 @@ export class TurnSocket {
     return new Promise((resolve, reject) => {
       let ws: WebSocket;
       try {
-        ws = new WebSocket(`${wsURL()}${this.path}`);
+        ws = new WebSocket(wsURL(this.path));
       } catch (e) {
         reject(e instanceof Error ? e : new Error(String(e)));
         return;

@@ -22,6 +22,7 @@ __all__ = [
     "DEGENERATE_REPLY",
     "FRONT_CHAT_MAX_TOKENS",
     "identity_sentence",
+    "profile_sentence",
 ]
 
 FRONT_SYSTEM = (
@@ -49,6 +50,22 @@ def identity_sentence(label: str) -> str:
     name = str(label or "").strip() or "qwen3-0.6B"
     return ("The active model is " + name + ". When asked which model "
             "you are, say " + name + ".")
+
+
+def profile_sentence(name: str, about: str) -> str:
+    """User profile block appended to a system prompt.
+
+    Empty fields are skipped; both blank yields an empty string.
+    ..
+    """
+    user = str(name or "").strip()
+    about = str(about or "").strip()
+    parts = []
+    if user:
+        parts.append(f"The user's name is {user}; use it when natural.")
+    if about:
+        parts.append(f"About the user: {about}")
+    return " ".join(parts)
 
 TEXT_SUFFIX = (
     "\n\nWork until done: use tools step by step, then give one short final reply."

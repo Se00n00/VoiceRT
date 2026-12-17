@@ -5,13 +5,16 @@ import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples
 import { DitherBg } from "./components/DitherBg.js";
 import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { KbdCombo } from "./components/Kbd.js";
+import { ConnectionPanel } from "./components/ConnectionPanel.js";
 import { CustomProviderPick } from "./components/Keys.js";
 import { ModelsPanel } from "./components/ModelsPanel.js";
+import { ProfilePanel } from "./components/ProfilePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
+import { UpdatePanel } from "./components/UpdatePanel.js";
 import { WarpOrb } from "./components/WarpOrb.js";
 import collapseSvg from "./assets/collapse.svg?raw";
 import expandSvg from "./assets/expand.svg?raw";
-import { API, TurnSocket, fetchHistory, fetchTitle, getBrain, getMetrics, getModel, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
+import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import type { CotStepData } from "./components/chain-of-thought.js";
 import { createRecorder, recordSecs, type Recorder } from "./audio/webaudio.js";
 
@@ -89,7 +92,9 @@ function Spark(props: { data: number[]; stroke: string; label: string }) {
 }
 
 export function App() {
-  const [bridgeUrl] = createSignal(API);
+  const [bridgeUrl, setBridgeUrl] = createSignal(getAPI());
+  const [mobile] = createSignal(isMobile());
+  const [pairOpen, setPairOpen] = createSignal(false);
   const [bridgeOk, setBridgeOk] = createSignal(false);
   const [agentLoaded, setAgentLoaded] = createSignal(false);
   const [missing, setMissing] = createSignal<string[]>([]);
@@ -619,7 +624,32 @@ export function App() {
     }
   }
 
+  function applyBridge(url: string): void {
+    setAPI(url);
+    setBridgeUrl(getAPI());
+    sock.close();
+    setBridgeOk(false);
+    if (!getAPI()) {
+      setAgentLoaded(false);
+      setMetrics(null);
+      setCtxPct(null);
+      setLegs(null);
+      return;
+    }
+    void refresh().then(() => {
+      if (bridgeOk()) void ensureSocket();
+    });
+  }
+
   async function refresh(): Promise<void> {
+    if (!getAPI()) {
+      setBridgeOk(false);
+      setAgentLoaded(false);
+      setMetrics(null);
+      setCtxPct(null);
+      setLegs(null);
+      return;
+    }
     try {
       const met = await getMetrics(sessionId());
       setBridgeOk(true);
@@ -977,7 +1007,7 @@ export function App() {
       if (t.trim()) setSessionName(t.trim());
     });
     pollTimer = window.setInterval(() => void refresh(), 5000);
-    void ensureSocket();
+    if (getAPI()) void ensureSocket();
   });
   onCleanup(() => {
     window.clearInterval(pollTimer);
@@ -1086,25 +1116,85 @@ export function App() {
 
   return (
     <div
-      class={`flex h-screen w-screen flex-col overflow-hidden p-[6px] md:p-[4px] ${
+      class={`app-shell flex h-[100dvh] w-screen flex-col overflow-hidden ${
         theme() === "light" ? "theme-light bg-[#dfe3ef]" : "bg-black"
       }`}
     >
-      <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-[18px]">
-        <section class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl ring-1 ring-black">
+      <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-none sm:rounded-[18px]">
+        <section class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none ring-1 ring-black sm:rounded-2xl">
         <DitherBg scrollId="hero-scroll" light={theme() === "light"} />
         {/* Full-width top band uses the same eraser as chat: clean upper stage. */}
         <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
 
         <div id="hero-scroll" class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto">
+          <Show when={!bridgeOk() && sessionId() !== SAMPLE_SID && (!mobile() || !hasReal())}>
+            <Show
+              when={mobile()}
+              fallback={
+                <div class="mx-auto mt-4 w-full max-w-4xl px-6">
+                  <div class="rounded-2xl bg-black/45 px-4 py-3 ring-1 ring-red-400/25 backdrop-blur">
+                    <p class="mb-2 text-center text-xs text-red-300/90">
+                      {bridgeUrl() ? `Can't reach the VoiceRT backend at ${bridgeUrl()}.` : "No PC connected yet."}{" "}
+                      On the PC start the VoiceRT desktop app, or run{" "}
+                      <span class="font-mono">python -m src.server --host 0.0.0.0</span>.
+                    </p>
+                    <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
+                  </div>
+                </div>
+              }
+            >
+              <div class="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8 md:px-6">
+                <div class="greet text-center">
+                  <svg viewBox="0 0 24 24" class="mx-auto h-10 w-10 text-white" fill="currentColor" aria-hidden="true">
+                    <path
+                      fill-rule="evenodd"
+                      clip-rule="evenodd"
+                      d="M2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12ZM13 6C13 5.44772 13.4477 5 14 5H16C16.5523 5 17 5.44772 17 6C17 6.55228 16.5523 7 16 7H14C13.4477 7 13 6.55228 13 6ZM14 9C13.4477 9 13 9.44772 13 10C13 10.5523 13.4477 11 14 11H19C19.5523 11 20 10.5523 20 10C20 9.44772 19 9 19 9H14ZM13 14C13 13.4477 13.4477 13 14 13H19C19.5523 13 20 13.4477 20 14C20 14.5523 19.5523 15 19 15H14C13.4477 15 13 14.5523 13 14ZM14 17C13.4477 17 13 17.4477 13 18C13 18.5523 13.4477 19 14 19H16C16.5523 19 17 18.5523 17 18C17 17.4477 16.5523 17 16 17H14Z"
+                    />
+                  </svg>
+                  <h1 class="mt-3 text-[22px] font-bold tracking-tight text-white">VoiceRT on your phone</h1>
+                  <p class="mt-1 text-[12px] text-white/45">
+                    Connect to VoiceRT on your PC over the same Wi-Fi.
+                  </p>
+                </div>
+                <div class="mt-5 rounded-3xl bg-black/45 p-4 ring-1 ring-white/10 backdrop-blur-xl">
+                  <Show when={bridgeUrl()}>
+                    <p class="mb-3 text-center text-[11px] text-amber-200/80">
+                      Can't reach {bridgeUrl()} — rescan the QR on the PC or enter a new code.
+                    </p>
+                  </Show>
+                  <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void switchRecent(SAMPLE_SID)}
+                  class="mt-4 text-center text-[11px] text-white/45 underline decoration-white/20 underline-offset-2"
+                >
+                  Explore the sample conversation offline
+                </button>
+              </div>
+            </Show>
+          </Show>
+
+          <Show when={!bridgeOk() && sessionId() !== SAMPLE_SID && mobile() && hasReal()}>
+            <div class="mx-auto mt-4 w-full max-w-md px-4">
+              <div class="rounded-2xl bg-black/45 p-3 ring-1 ring-red-400/25 backdrop-blur">
+                <p class="mb-2 text-center text-[11px] text-red-300/90">
+                  {bridgeUrl() ? `Connection lost to ${bridgeUrl()}.` : "No PC connected."}
+                </p>
+                <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
+              </div>
+            </div>
+          </Show>
 
           <Show when={!hasReal()}>
-            <div class="mx-auto flex min-h-full w-full max-w-4xl -translate-y-24 flex-col justify-center px-6 py-8">
+            <Show when={!mobile() || bridgeOk() || sessionId() === SAMPLE_SID}>
+            <div class="mx-auto flex min-h-full w-full max-w-4xl -translate-y-12 flex-col justify-center px-4 py-6 sm:px-6 sm:py-8 sm:-translate-y-24">
               <Show when={!voiceMode()}>
                 <Greeting />
               </Show>
               <Show when={!voiceMode()}>
-                <div class="mt-8">{composer()}</div>
+                <div class="mt-6 sm:mt-8">{composer()}</div>
               </Show>
               <Show when={notices().length > 0}>
                 <div class="mt-4">
@@ -1112,17 +1202,10 @@ export function App() {
                 </div>
               </Show>
             </div>
+            </Show>
           </Show>
 
           <Show when={hasReal()}>
-
-          <Show when={!bridgeOk()}>
-            <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-red-300/80">
-              Backend is starting at <span class="font-mono">{bridgeUrl()}</span> — the desktop
-              app spawns it automatically; in the browser preview run{" "}
-              <span class="font-mono">python -m src.server</span>.
-            </p>
-          </Show>
 
           <Show when={bridgeOk() && (warming() || (!agentLoaded() && !warmError()))}>
             <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-amber-200/80">
@@ -1199,7 +1282,7 @@ export function App() {
         </div>
 
         <Show when={hasReal() && !voiceMode()}>
-          <div class="relative z-10 shrink-0 px-6 pb-3 md:mx-auto md:w-full md:max-w-4xl md:px-0">{composer()}</div>
+          <div class="relative z-10 shrink-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-3 md:mx-auto md:w-full md:max-w-4xl md:px-0">{composer()}</div>
         </Show>
 
         <Show when={voiceMode()}>
@@ -1213,7 +1296,8 @@ export function App() {
             <ReactVoiceMode
               micStream={() => voiceStream()}
               sid={() => sessionId()}
-              apiBase={API}
+              apiBase={bridgeUrl()}
+              authToken={getToken()}
               onTranscript={(who, text) => pushVoiceTranscript(who === "user" ? "you" : "agent", text)}
               onError={(m) => push("err", `mic: ${m}`)}
             />
@@ -1289,7 +1373,7 @@ export function App() {
           </div>
         </div>
         </div>
-        <div class="winbar order-1 flex h-10 shrink-0 items-center justify-between px-2 text-white/60">
+        <div class="winbar order-1 flex h-[calc(2.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between px-2 pt-[env(safe-area-inset-top)] text-white/60 sm:h-10 sm:pt-0">
         <div class="flex min-w-0 items-center gap-2">
           <button
             title={metricsOpen() ? "Collapse metrics drawer" : "Expand metrics drawer"}
@@ -1340,14 +1424,14 @@ export function App() {
             title="Sample conversation"
             aria-label="Open sample conversation"
             onClick={() => void switchRecent(SAMPLE_SID)}
-            class={`winbar-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] transition-colors duration-200 hover:bg-white/10 hover:text-white ${
+            class={`winbar-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:w-7 max-sm:justify-center max-sm:px-0 ${
               sessionId() === SAMPLE_SID ? "bg-white/10 text-white" : "text-white/70"
             }`}
           >
             <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 3h7l3 3v11H5zM12 3v3h3M8.5 12h4M8.5 14.5h4" />
             </svg>
-            <span>Sample</span>
+            <span class="max-sm:hidden">Sample</span>
           </button>
           <div class="group relative flex shrink-0 items-center">
             <div class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden max-w-64 whitespace-normal break-all rounded-xl bg-black/90 px-3 py-2 font-mono text-[11px] text-white/80 ring-1 ring-white/15 group-hover:block">
@@ -1356,7 +1440,7 @@ export function App() {
             <button
               title="Current conversation"
               onClick={() => setConvOpen((v) => !v)}
-              class="winbar-btn flex h-6 max-w-44 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+              class="winbar-btn flex h-6 max-w-28 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:max-w-44"
             >
               <span class="truncate">{sessionName()}</span>
               <svg
@@ -1371,7 +1455,7 @@ export function App() {
               </svg>
             </button>
             <Show when={convOpen()}>
-              <div class="absolute bottom-full left-0 z-30 mb-2 w-64 overflow-hidden rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur">
+              <div class="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur">
                 <div class="flex items-center justify-between px-3 pb-1 pt-2.5">
                   <p class="text-[10px] uppercase tracking-widest text-white/40">Recent conversations</p>
                   <button onClick={() => void sendText("/new")} class="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/20">
@@ -1451,11 +1535,23 @@ export function App() {
           </div>
         </div>
         <div class="flex min-w-0 shrink-0 items-center gap-2">
+          <Show when={!mobile()}>
+            <button
+              title="Pair phone (QR code)"
+              aria-label="Pair phone with QR code"
+              onClick={() => setPairOpen((v) => !v)}
+              class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            >
+              <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7V4h3M17 7V4h-3M3 13v3h3M17 13v3h-3M6 6h2v2H6zM12 6h2v2h-2zM6 12h2v2H6zM12 12h2v2h-2z" />
+              </svg>
+            </button>
+          </Show>
           <button
             title="Keyboard shortcuts (?)"
             aria-label="Open keyboard shortcuts"
             onClick={() => setShortcutsOpen((v) => !v)}
-            class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden"
           >
             <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
               <rect x="2" y="6" width="16" height="10" rx="2" />
@@ -1468,14 +1564,14 @@ export function App() {
             onClick={() => setSettingsOpen((v) => !v)}
             class="winbar-btn flex h-6 min-w-6 shrink-0 items-center gap-1.5 rounded-full px-1.5 text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
           >
-            <span class="max-w-28 truncate font-mono text-[11px]">{modelCurrent()}</span>
+            <span class="max-w-28 truncate font-mono text-[11px] max-sm:hidden">{modelCurrent()}</span>
             <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
           </button>
-          <span class="barmini truncate font-mono text-[11px] text-white/30">{metricsMini()}</span>
-          <Show when={isTauri()}>
+          <span class="barmini truncate font-mono text-[11px] text-white/30 max-sm:hidden">{metricsMini()}</span>
+          <Show when={isTauri() && !mobile()}>
             <div class="flex shrink-0 items-center gap-1">
             <button
               title="Minimize"
@@ -1544,10 +1640,38 @@ export function App() {
           </div>
         </div>
       </Show>
-      <Show when={settingsOpen()}>
-        <div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={() => setSettingsOpen(false)}>
+      <Show when={pairOpen() && !mobile()}>
+        <div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" onClick={() => setPairOpen(false)}>
           <div
-            class="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur"
+            class="w-full max-w-md rounded-2xl bg-black/90 p-4 ring-1 ring-white/15 backdrop-blur"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div class="mb-3 flex items-center justify-between">
+              <p class="text-[10px] uppercase tracking-widest text-white/40">Connect your phone</p>
+              <button
+                type="button"
+                title="Close"
+                aria-label="Close phone pairing"
+                onClick={() => setPairOpen(false)}
+                class="flex h-6 w-6 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
+              >
+                <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+              </button>
+            </div>
+            <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
+          </div>
+        </div>
+      </Show>
+      <Show when={settingsOpen()}>
+        <div class={`fixed inset-0 z-50 bg-black/60 ${mobile() ? "p-0" : "grid place-items-center p-4"}`} onClick={() => setSettingsOpen(false)}>
+          <div
+            class={`w-full overflow-y-auto bg-black/90 backdrop-blur ${
+              mobile()
+                ? "h-full max-h-none rounded-none pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] ring-0"
+                : "max-h-[85vh] max-w-md rounded-2xl ring-1 ring-white/15"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <div class="flex items-center justify-between px-4 pb-1 pt-3.5">
@@ -1567,6 +1691,19 @@ export function App() {
               <div class="flex items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/10">
                 <span class="text-[10px] uppercase tracking-widest text-white/40">Active model</span>
                 <span class="max-w-56 truncate font-mono text-xs text-white/85">{modelCurrent()}</span>
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">Connection</p>
+                <p class="-mt-1 text-[11px] text-white/45">
+                  {mobile() ? "Connected to" : "Talking to"}{" "}
+                  <span class="font-mono">{bridgeUrl() || "no PC yet"}</span>.
+                </p>
+                <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">Profile</p>
+                <p class="-mt-1 text-[11px] text-white/45">Tell the assistant who you are so replies fit you.</p>
+                <ProfilePanel />
               </div>
               <div class="space-y-2">
                 <p class="text-[10px] uppercase tracking-widest text-white/40">Providers</p>
@@ -1589,6 +1726,11 @@ export function App() {
                     saveModel(name);
                   }}
                 />
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">Updates</p>
+                <p class="-mt-1 text-[11px] text-white/45">Check the latest GitHub release for a newer app build.</p>
+                <UpdatePanel />
               </div>
               <div class="space-y-2">
                 <p class="text-[10px] uppercase tracking-widest text-white/40">Feedback</p>

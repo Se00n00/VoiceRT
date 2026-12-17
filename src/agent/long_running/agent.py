@@ -25,7 +25,8 @@ from src.agent.long_running.worker import WorkerLeg
 from src.agent.mcp.client import load_extra_tools
 from src.agent.mcp.session import open_sessions
 from src.agent.memory import JsonSessionMemory
-from src.agent.prompts.voice import identity_sentence
+from src.agent.prompts.voice import identity_sentence, profile_sentence
+from src.app_config import AppConfig
 from src.models.chat_model import LocalChatModel
 from src.models.llm import LlmConfig, LlmModel
 from src.models.provider import ChatModel
@@ -272,8 +273,11 @@ class LongRunningAgent:
         return first in allow or getattr(action, "op", "") in allow
 
     def _identity_sentence(self) -> str:
-        """Active-model identity line for this turn's system prompt."""
-        return identity_sentence(str(getattr(self, "active_model_label", "") or ""))
+        """Active-model identity plus the local user profile for this turn."""
+        base = identity_sentence(str(getattr(self, "active_model_label", "") or ""))
+        profile = AppConfig.load_profile()
+        extra = profile_sentence(profile["name"], profile["about"])
+        return base + ("\n" + extra if extra else "")
 
     async def run_text(
         self,

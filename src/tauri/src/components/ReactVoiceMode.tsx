@@ -10,6 +10,7 @@ export function ReactVoiceMode(props: {
   micStream: () => MediaStream | null;
   sid: () => string;
   apiBase: string;
+  authToken: string;
   onTranscript: (who: "user" | "agent", text: string) => void;
   onError: (msg: string) => void;
 }) {
@@ -22,6 +23,7 @@ export function ReactVoiceMode(props: {
         micStream: props.micStream(),
         sid: props.sid(),
         apiBase: props.apiBase,
+        authToken: props.authToken,
         onTranscript: props.onTranscript,
         onError: props.onError,
       }),

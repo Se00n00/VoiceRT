@@ -1,10 +1,21 @@
 """System endpoints: liveness, model/brain legs and metrics."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from ..services import system as service
 
 router = APIRouter(tags=["system"])
+
+
+@router.get("/net")
+def net(request: Request) -> dict:
+    """LAN bind state and addresses so phones can connect to this PC.
+
+    ..
+    """
+    server = request.scope.get("server") or ("127.0.0.1", 8004)
+    host, port = str(server[0]), int(server[1] or 8004)
+    return service.net_info(host, port)
 
 
 @router.get("/health")

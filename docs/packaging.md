@@ -87,3 +87,8 @@ The app starts before the agent is warm. `/health` reports `warming`; model
 downloads go to the app data `models/` directory. Cloud LLM profiles need
 `GROQ_API_KEY` (default), `ANTHROPIC_API_KEY`, or `OPENAI_API_KEY`; local Qwen
 and Bonsai are hidden in the packaged build.
+
+## Mobile
+
+The Android thin client and QR pairing flow are covered in
+[`docs/mobile.md`](mobile.md).

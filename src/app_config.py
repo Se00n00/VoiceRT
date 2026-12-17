@@ -136,6 +136,9 @@ class AppConfig:
     ..
     """
 
+    PROFILE_NAME_MAX = 60
+    PROFILE_ABOUT_MAX = 500
+
     @staticmethod
     def load_models() -> dict:
         """Global model map from models.yaml or builtins.
@@ -210,6 +213,39 @@ class AppConfig:
         if not isinstance(raw, dict):
             return dict(DEFAULT_SETTINGS)
         return raw
+
+    @staticmethod
+    def load_profile() -> dict:
+        """Local user profile with empty-string fallbacks.
+
+        ..
+        """
+        raw = AppConfig.load_settings()
+        profile = raw.get("profile") if isinstance(raw, dict) else {}
+        if not isinstance(profile, dict):
+            profile = {}
+        return {
+            "name": str(profile.get("name") or "").strip()[:AppConfig.PROFILE_NAME_MAX],
+            "about": str(profile.get("about") or "").strip()[:AppConfig.PROFILE_ABOUT_MAX],
+        }
+
+    @staticmethod
+    def save_profile(name: str, about: str) -> str:
+        """Persist name/about inside voicert.json, keeping other keys.
+
+        ..
+        """
+        raw = AppConfig.load_settings()
+        raw["profile"] = {
+            "name": str(name or "").strip()[:AppConfig.PROFILE_NAME_MAX],
+            "about": str(about or "").strip()[:AppConfig.PROFILE_ABOUT_MAX],
+        }
+        dest = VoicertPaths.settings_path()
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh, indent=2, sort_keys=True)
+            fh.write("\n")
+        return dest
 
     @staticmethod
     def spill_chars() -> int:
