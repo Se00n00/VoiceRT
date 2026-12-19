@@ -1,17 +1,36 @@
-# Mobile app (Android) and QR pairing
+# Mobile app (Android), standalone chat, and optional QR pairing
 
-VoiceRT on Android is a thin client: the phone connects over the same Wi-Fi to
-the VoiceRT backend running on your PC. It does not bundle the Python backend
-or model weights.
+VoiceRT on Android works standalone: chat runs directly against the OpenCode
+API (default free model `deepseek-v4.1-flash-free`) through a native Tauri
+command, with the key, model and conversation history stored on the device.
+Pairing over the same Wi-Fi with a PC is optional and unlocks voice mode,
+tools and local models. The phone does not bundle the Python backend or model
+weights.
 
-## Pair a phone (PC -> phone)
+## Standalone OpenCode chat
+
+Open **Settings -> OpenCode** on the phone to paste an API key and pick a model.
+Configuration stays in the device's local storage. For a ready-to-use debug APK
+built from this machine, pass the key at build time (never commit it):
+
+```bash
+cd src/tauri
+VITE_OPENCODE_API_KEY=oc_sk_... VITE_OPENCODE_MODEL=deepseek-v4.1-flash-free npm run android:build -- --debug
+```
+
+OpenCode free models can return HTTP 429 `FreeUsageLimitError`; subscribe to
+OpenCode Go or use a paid model id in Settings. The PC backend reads
+`OPENCODE_API_KEY` from the environment, OS keychain or its gitignored `.env`.
+
+## Pair a phone (optional, PC -> phone)
 
 1. On the PC start VoiceRT desktop (it spawns `python -m src.server --host 0.0.0.0`)
    or run `PYTHONPATH=. .venv/bin/python -m src.server --host 0.0.0.0`.
 2. Open **Settings -> Connection** on the PC, or press the QR button in the
    top bar. A one-time QR code and link are shown.
-3. In VoiceRT on the phone, tap **Scan QR code** and point at the PC screen
-   (or expand **Enter address + pairing code**).
+3. In VoiceRT on the phone, open **Settings -> Connection (optional)** and tap
+   **Scan QR code** toward the PC screen (or expand **Enter address + pairing
+   code**).
 4. The code is single-use and expires in 5 minutes. The phone exchanges it
    for a persistent device token and stores it locally.
 

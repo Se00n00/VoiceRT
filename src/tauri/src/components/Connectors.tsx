@@ -49,7 +49,7 @@ export function ConnectorStrip() {
 
   return (
     <Show when={open()}>
-      <div class="flex items-center gap-2 border-t border-white/[0.06] px-3 py-2.5">
+      <div class="hidden items-center gap-2 border-t border-white/[0.06] px-3 py-2.5 sm:flex">
         <p class="min-w-0 truncate text-[11px] text-white/45">Get better answers from your apps</p>
         <div class="ml-auto flex shrink-0 items-center gap-1">
           <For each={CONNECTORS}>

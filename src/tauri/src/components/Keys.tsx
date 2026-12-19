@@ -2,6 +2,7 @@ import { For, Show, createSignal, onMount } from "solid-js";
 import { deleteKey, getKeys, storeKey } from "../api/client.js";
 
 const LABELS: Record<string, string> = {
+  opencode: "OpenCode",
   groq: "Groq",
   gemini: "Gemini",
   anthropic: "Anthropic",

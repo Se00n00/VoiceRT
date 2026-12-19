@@ -130,11 +130,21 @@ function MobileConnect(props: { bridge: string; connected: boolean; onConnected:
 
   return (
     <div class="space-y-3">
-      <Show when={props.connected && props.bridge}>
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 ring-1 ring-emerald-400/25">
+      <Show when={props.bridge}>
+        <div
+          class={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 ring-1 ${
+            props.connected
+              ? "bg-emerald-500/10 ring-emerald-400/25"
+              : "bg-amber-400/10 ring-amber-300/25"
+          }`}
+        >
           <div class="min-w-0">
-            <p class="text-[10px] uppercase tracking-widest text-emerald-200/70">Connected PC</p>
-            <p class="truncate font-mono text-[11px] text-emerald-100/90">{props.bridge}</p>
+            <p class={`text-[10px] uppercase tracking-widest ${props.connected ? "text-emerald-200/70" : "text-amber-200/75"}`}>
+              {props.connected ? "Connected PC" : "Saved PC · offline"}
+            </p>
+            <p class={`truncate font-mono text-[11px] ${props.connected ? "text-emerald-100/90" : "text-amber-100/85"}`}>
+              {props.bridge}
+            </p>
           </div>
           <button
             type="button"

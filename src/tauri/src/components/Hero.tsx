@@ -139,7 +139,7 @@ function BeatHeading() {
   const verb = cycle(VERBS, 3000, 6000);
   const thing = cycle(OBJECTS, 0, 6000);
   return (
-    <h1 class="mt-4 text-[26px] font-bold leading-[1.35] tracking-tight text-white">
+    <h1 class="mt-3 text-[21px] font-bold leading-[1.35] tracking-tight text-white sm:mt-4 sm:text-[26px]">
       <SlideWord word={starter()} /> <SlideWord word={verb()} /> the <SlideWord word={thing()} />!
     </h1>
   );
@@ -149,7 +149,7 @@ export type AgentMode = "Agent" | "Assistant";
 export type Perf = "High" | "Medium" | "Low";
 export type BrainMode = "voice" | "harness";
 
-export function Greeting() {
+export function Greeting(props: { subtitle?: string }) {
   return (
     <div class="greet text-center">
       {/* Logo from src-tauri/icons/blur-svgrepo-com.svg (SVG Repo), recolored via currentColor. */}
@@ -161,7 +161,9 @@ export function Greeting() {
         />
       </svg>
       <BeatHeading />
-      <p data-erase="" data-erase-pad="12" class="mt-1 text-[13px] text-white/45">Speak or type — your own local agent is listening</p>
+      <p data-erase="" data-erase-pad="12" class="mt-1 text-[12px] text-white/45 sm:text-[13px]">
+        {props.subtitle ?? "Speak or type — your own local agent is listening"}
+      </p>
     </div>
   );
 }
@@ -261,6 +263,8 @@ export function AskCard(props: {
   onPasteClipboard: () => void;
   ctx: { tokens: number; ctx: number; pct: number } | null;
   sessionLabel: string;
+  voiceEnabled?: boolean;
+  standalone?: boolean;
 }) {
   let fileRef!: HTMLInputElement;
   let taRef!: HTMLTextAreaElement;
@@ -369,24 +373,37 @@ export function AskCard(props: {
               >
                 <I d={P_PLUS} cls="h-4 w-4" />
               </button>
-              <button
-                title={props.brainMode === "voice" ? "Brain: voice agent (click for LLM harness)" : "Brain: LLM harness (click for voice agent)"}
-                aria-label="Switch brain"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  props.onToggleBrain();
-                }}
-                class={`flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] ring-1 transition ${
-                  props.brainMode === "voice"
-                    ? "bg-white/10 text-white ring-white/20 hover:bg-white/15"
-                    : "bg-sky-400/15 text-sky-200 ring-sky-300/30 hover:bg-sky-400/25"
-                }`}
+              <Show
+                when={!props.standalone}
+                fallback={
+                  <span
+                    title={`Standalone OpenCode chat (${props.modelCurrent})`}
+                    class="flex h-7 items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 font-mono text-[11px] text-emerald-200/90 ring-1 ring-emerald-300/20"
+                  >
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    OpenCode
+                  </span>
+                }
               >
-                <Show when={props.brainMode === "voice"} fallback={<I d={P_BOLT} cls="h-3.5 w-3.5" />}>
-                  <I d={P_USER} cls="h-3.5 w-3.5" />
-                </Show>
-                {props.brainMode === "voice" ? "Voice" : "Harness"}
-              </button>
+                <button
+                  title={props.brainMode === "voice" ? "Brain: voice agent (click for LLM harness)" : "Brain: LLM harness (click for voice agent)"}
+                  aria-label="Switch brain"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    props.onToggleBrain();
+                  }}
+                  class={`flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] ring-1 transition ${
+                    props.brainMode === "voice"
+                      ? "bg-white/10 text-white ring-white/20 hover:bg-white/15"
+                      : "bg-sky-400/15 text-sky-200 ring-sky-300/30 hover:bg-sky-400/25"
+                  }`}
+                >
+                  <Show when={props.brainMode === "voice"} fallback={<I d={P_BOLT} cls="h-3.5 w-3.5" />}>
+                    <I d={P_USER} cls="h-3.5 w-3.5" />
+                  </Show>
+                  {props.brainMode === "voice" ? "Voice" : "Harness"}
+                </button>
+              </Show>
             </div>
 
             <div class="ml-auto flex items-center gap-1.5">
@@ -410,43 +427,20 @@ export function AskCard(props: {
                     when={props.busy}
                     fallback={
                   <>
-                    <button
-                      title="Dictation (T)"
-                      aria-label="Dictation"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        props.onMicToggle();
-                      }}
-                      class="flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
-                    >
-                      <MicIcon />
-                    </button>
-                    <Show
-                      when={hasText()}
-                      fallback={
-                        <Show when={props.brainMode === "voice"}>
-                          <button
-                            title="Voice mode"
-                            aria-label="Voice mode"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              props.onVoiceMode();
-                            }}
-                            class="voice-blob relative flex h-8 w-8 items-center justify-center overflow-hidden text-white transition active:scale-[0.96]"
-                          >
-                            <WarpOrb />
-                            <span class="relative drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                              <svg viewBox="0 0 20 20" class="h-5 w-5" fill="currentColor" aria-hidden="true">
-                                <rect x="3.5" y="8" width="2.4" height="4" rx="1.2" />
-                                <rect x="7.3" y="4.5" width="2.4" height="11" rx="1.2" />
-                                <rect x="11.1" y="7" width="2.4" height="6" rx="1.2" />
-                                <rect x="14.9" y="9.5" width="2.4" height="4" rx="1.2" />
-                              </svg>
-                            </span>
-                          </button>
-                        </Show>
-                      }
-                    >
+                    <Show when={props.voiceEnabled !== false}>
+                      <button
+                        title="Dictation (T)"
+                        aria-label="Dictation"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          props.onMicToggle();
+                        }}
+                        class="flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
+                      >
+                        <MicIcon />
+                      </button>
+                    </Show>
+                    <Show when={hasText() || props.voiceEnabled === false}>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -460,6 +454,27 @@ export function AskCard(props: {
                         <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                           <path d={P_SEND} />
                         </svg>
+                      </button>
+                    </Show>
+                    <Show when={!hasText() && props.voiceEnabled !== false && props.brainMode === "voice"}>
+                      <button
+                        title="Voice mode"
+                        aria-label="Voice mode"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          props.onVoiceMode();
+                        }}
+                        class="voice-blob relative flex h-8 w-8 items-center justify-center overflow-hidden text-white transition active:scale-[0.96]"
+                      >
+                        <WarpOrb />
+                        <span class="relative drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                          <svg viewBox="0 0 20 20" class="h-5 w-5" fill="currentColor" aria-hidden="true">
+                            <rect x="3.5" y="8" width="2.4" height="4" rx="1.2" />
+                            <rect x="7.3" y="4.5" width="2.4" height="11" rx="1.2" />
+                            <rect x="11.1" y="7" width="2.4" height="6" rx="1.2" />
+                            <rect x="14.9" y="9.5" width="2.4" height="4" rx="1.2" />
+                          </svg>
+                        </span>
                       </button>
                     </Show>
                   </>
@@ -482,19 +497,21 @@ export function AskCard(props: {
                   </Show>
                 }
               >
-                <button
-                  title="Stop and dictate"
-                  aria-label="Stop and dictate"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    props.onMicToggle();
-                  }}
-                  class="flex h-7 w-7 items-center justify-center rounded-full bg-red-500/90 text-white transition hover:bg-red-500"
-                >
-                  <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor">
-                    <rect x="5" y="5" width="10" height="10" rx="2" />
-                  </svg>
-                </button>
+                <Show when={props.voiceEnabled !== false}>
+                  <button
+                    title="Stop and dictate"
+                    aria-label="Stop and dictate"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      props.onMicToggle();
+                    }}
+                    class="flex h-7 w-7 items-center justify-center rounded-full bg-red-500/90 text-white transition hover:bg-red-500"
+                  >
+                    <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor">
+                      <rect x="5" y="5" width="10" height="10" rx="2" />
+                    </svg>
+                  </button>
+                </Show>
               </Show>
             </div>
           </div>
@@ -509,14 +526,16 @@ export function AskCard(props: {
               setMenu(null);
               fileRef.click();
             })}
-            {dropItem(P_CODE, "Code Interpreter", () => {
-              props.onToggleCode();
-              setMenu(null);
-            })}
-            {dropItem(P_GLOBE, "Web Search", () => {
-              props.onToggleDeep();
-              setMenu(null);
-            })}
+            <Show when={!props.standalone}>
+              {dropItem(P_CODE, "Code Interpreter", () => {
+                props.onToggleCode();
+                setMenu(null);
+              })}
+              {dropItem(P_GLOBE, "Web Search", () => {
+                props.onToggleDeep();
+                setMenu(null);
+              })}
+            </Show>
             {dropItem(P_HISTORY, "Chat History", () => {
               props.onToggleHistory();
               setMenu(null);

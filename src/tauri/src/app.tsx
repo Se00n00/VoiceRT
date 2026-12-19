@@ -7,6 +7,7 @@ import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { ConnectionPanel } from "./components/ConnectionPanel.js";
 import { CustomProviderPick } from "./components/Keys.js";
+import { OpenCodePanel } from "./components/OpenCodePanel.js";
 import { ModelsPanel } from "./components/ModelsPanel.js";
 import { ProfilePanel } from "./components/ProfilePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
@@ -15,6 +16,7 @@ import { WarpOrb } from "./components/WarpOrb.js";
 import collapseSvg from "./assets/collapse.svg?raw";
 import expandSvg from "./assets/expand.svg?raw";
 import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
+import { OpenCodeClient, OpenCodeStore, type OpenCodeConfig, type OpenCodeMessage } from "./api/opencode.js";
 import type { CotStepData } from "./components/chain-of-thought.js";
 import { createRecorder, recordSecs, type Recorder } from "./audio/webaudio.js";
 
@@ -51,6 +53,44 @@ function saveModel(name: string): void {
     if (name) localStorage.setItem("voicert.model", name);
   } catch {
     /* ignore */
+  }
+}
+
+type LocalHistory = { title: string; messages: { role: string; content: string }[] };
+
+/** Load one standalone mobile conversation from localStorage. */
+function loadLocalHistory(sid: string): LocalHistory | null {
+  if (!sid || sid === SAMPLE_SID) return null;
+  try {
+    const raw = localStorage.getItem(`voicert.history.${sid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LocalHistory>;
+    if (!parsed || !Array.isArray(parsed.messages)) return null;
+    return {
+      title: typeof parsed.title === "string" ? parsed.title : "",
+      messages: parsed.messages.filter(
+        (m) => typeof m?.role === "string" && typeof m?.content === "string",
+      ),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Persist one standalone mobile conversation to localStorage (skips sample). */
+function saveLocalHistory(sid: string, title: string, msgs: Msg[]): void {
+  if (!sid || sid === SAMPLE_SID) return;
+  try {
+    const messages = msgs
+      .filter((m) => (m.who === "you" || m.who === "agent") && m.text.trim())
+      .map((m) => ({ role: m.who === "you" ? "user" : "assistant", content: m.text }));
+    if (messages.length === 0) {
+      localStorage.removeItem(`voicert.history.${sid}`);
+      return;
+    }
+    localStorage.setItem(`voicert.history.${sid}`, JSON.stringify({ title, messages }));
+  } catch {
+    /* storage full/blocked — keep the in-memory transcript */
   }
 }
 
@@ -111,7 +151,13 @@ export function App() {
   const [phase, setPhase] = createSignal("idle");
   const [confirmAction, setConfirmAction] = createSignal<Record<string, unknown> | null>(null);
   const [modelCurrent, setModelCurrent] = createSignal("…");
+  // Seed the build-time OpenCode key into device storage before reading config.
+  const openCodeSeed = OpenCodeStore.seedBuiltin();
+  const [localModel, setLocalModel] = createSignal(openCodeSeed.model);
+  const [localHasKey, setLocalHasKey] = createSignal(openCodeSeed.apiKey.trim().length > 0);
   const [modelChoices, setModelChoices] = createSignal<{ name: string; label: string; desc: string; backend: string; model: string }[]>([]);
+  const standalone = () => mobile() && !bridgeOk();
+  const effectiveModel = createMemo(() => (standalone() ? localModel() : modelCurrent()));
   const [deepSearch, setDeepSearch] = createSignal(false);
   const [think, setThink] = createSignal(false);
   const [codeMode, setCodeMode] = createSignal(false);
@@ -132,6 +178,10 @@ export function App() {
 
   async function enterVoiceMode(): Promise<void> {
     if (voiceMode()) return;
+    if (!bridgeOk()) {
+      push("sys", "voice mode needs a paired PC — standalone chat is text-only");
+      return;
+    }
     if (brain() !== "voice") {
       push("sys", "voice mode is off while the harness brain is active (dictation still works)");
       return;
@@ -161,6 +211,10 @@ export function App() {
   }
 
   async function toggleBrain(): Promise<void> {
+    if (standalone()) {
+      push("sys", "brain switch needs a paired PC — standalone chat uses OpenCode");
+      return;
+    }
     const next: BrainMode = brain() === "voice" ? "harness" : "voice";
     try {
       const r = await switchBrain(next);
@@ -300,28 +354,38 @@ export function App() {
     setStreamId(null);
     setBusy(false);
     setConfirmAction(null);
-    // Past conversations live in sessions/<sid>.json — restore the whole
-    // transcript (user/assistant plus thinking/tool/cot roles).
-    try {
-      const h = await fetchHistory(id);
-      const loaded = historyToMsgs(h.messages);
-      if (loaded.length > 0) {
-        const name = h.title.trim() || (id === SAMPLE_SID ? SAMPLE_NAME : "Untitled session");
-        setSessionName(name);
-        setMsgs(loaded);
-        touchRecent(id, name);
-        return;
-      }
-    } catch {
-      /* backend down — fall through to the offline fallbacks */
-    }
     if (id === SAMPLE_SID) {
       setSessionName(SAMPLE_NAME);
       setMsgs(SAMPLE_CONVERSATION.map((m) => ({ ...m, id: uid() })));
       touchRecent(id, SAMPLE_NAME);
       return;
     }
-    const t = await fetchTitle(id);
+    // Past conversations live in sessions/<sid>.json on the PC, or in
+    // localStorage for standalone mobile OpenCode chats.
+    if (getAPI()) {
+      try {
+        const h = await fetchHistory(id);
+        const loaded = historyToMsgs(h.messages);
+        if (loaded.length > 0) {
+          const name = h.title.trim() || "Untitled session";
+          setSessionName(name);
+          setMsgs(loaded);
+          touchRecent(id, name);
+          return;
+        }
+      } catch {
+        /* backend down — fall through to local history / title */
+      }
+    }
+    const local = loadLocalHistory(id);
+    if (local && local.messages.length > 0) {
+      const name = local.title.trim() || "Untitled session";
+      setSessionName(name);
+      setMsgs(historyToMsgs(local.messages));
+      touchRecent(id, name);
+      return;
+    }
+    const t = getAPI() ? await fetchTitle(id) : "";
     const name = t.trim() || "Untitled session";
     setSessionName(name);
     touchRecent(id, name);
@@ -425,6 +489,7 @@ export function App() {
 
   const sock = new TurnSocket("/term");
   let pollTimer = 0;
+  let localTurnSeq = 0;
   // Live harness stream: id of the agent bubble token pieces append to.
   const [streamId, setStreamId] = createSignal<string | null>(null);
   let scrollQueued = false;
@@ -722,11 +787,72 @@ export function App() {
     }
   }
 
+  /** One standalone mobile turn through the device-local OpenCode API. */
+  async function sendStandalone(text: string): Promise<void> {
+    const qid = push("you", text);
+    setInput("");
+    setBusy(true);
+    setPhase("working");
+    if (sessionName() === "New session") {
+      const auto = text.replace(/\s+/g, " ").trim().slice(0, 42) || "New session";
+      setSessionName(auto);
+      touchRecent(sessionId(), auto);
+    } else {
+      touchRecent(sessionId(), sessionName());
+    }
+    if (activeProject()) addCurrentToProject(activeProject()!);
+    scrollToQuestion(qid);
+    const history = msgs()
+      .filter((m) => (m.who === "you" || m.who === "agent") && m.text.trim())
+      .map((m): OpenCodeMessage => ({
+        role: m.who === "you" ? "user" : "assistant",
+        content: m.text,
+      }));
+    const payload: OpenCodeMessage[] = [
+      {
+        role: "system",
+        content: "You are VoiceRT, a concise, helpful assistant. Answer clearly in plain markdown and stay focused on the user's request.",
+      },
+      ...history.slice(-24),
+    ];
+    const sid = sessionId();
+    saveLocalHistory(sid, sessionName(), msgs());
+    const seq = ++localTurnSeq;
+    try {
+      const reply = await OpenCodeClient.chat(payload);
+      if (seq !== localTurnSeq) return;
+      if (reply.ok && reply.text.trim()) {
+        push("agent", reply.text.trim());
+        setPhase("idle");
+        scrollAfterPush();
+      } else {
+        push("err", `OpenCode: ${reply.error || "request failed"}`);
+        setPhase("idle");
+        scrollAfterPush();
+      }
+      saveLocalHistory(sid, sessionName(), msgs());
+    } catch (err) {
+      if (seq !== localTurnSeq) return;
+      push("err", `OpenCode: ${err instanceof Error ? err.message : String(err)}`);
+      setPhase("idle");
+      scrollAfterPush();
+    } finally {
+      if (seq === localTurnSeq) {
+        setPhase("idle");
+        setBusy(false);
+      }
+    }
+  }
+
   async function sendText(raw: string): Promise<void> {
     const text = raw.trim();
     if (!text || busy()) return;
     if (text.startsWith("/")) {
       await runCommand(text);
+      return;
+    }
+    if (standalone()) {
+      await sendStandalone(text);
       return;
     }
     if (!(await ensureSocket())) {
@@ -748,6 +874,14 @@ export function App() {
 
   function stopTurn(): void {
     if (!busy()) return;
+    if (standalone()) {
+      localTurnSeq++;
+      setPhase("idle");
+      setBusy(false);
+      push("sys", "turn cancelled");
+      scrollAfterPush();
+      return;
+    }
     setPhase("stopping");
     try {
       sock.cancel();
@@ -805,6 +939,7 @@ export function App() {
     } else if (cmd === "/clear") {
       setMsgs([]);
       setStreamId(null);
+      saveLocalHistory(sessionId(), sessionName(), []);
     } else if (cmd === "/cwd") {
       if (!arg) push("sys", `cwd: ${cwd()}`);
       else {
@@ -812,7 +947,16 @@ export function App() {
         push("sys", `cwd -> ${arg}`);
       }
     } else if (cmd === "/model") {
-      if (!arg) {
+      if (standalone()) {
+        const cfg = OpenCodeStore.config();
+        if (!arg) {
+          push("sys", `model: ${cfg.model}  (OpenCode standalone; /model <name> to change)`);
+        } else {
+          const nextCfg = OpenCodeStore.save({ model: arg });
+          setLocalModel(nextCfg.model);
+          push("sys", `OpenCode model -> ${nextCfg.model}`);
+        }
+      } else if (!arg) {
         const names = modelChoices().map((c) => c.name).join(", ");
         push("sys", `model: ${modelCurrent()}${names ? `  (available: ${names})` : ""}`);
       } else {
@@ -825,7 +969,9 @@ export function App() {
         }
       }
     } else if (cmd === "/brain") {
-      if (!arg) {
+      if (standalone()) {
+        push("sys", "brain switch needs a paired PC — standalone chat uses OpenCode");
+      } else if (!arg) {
         push("sys", `brain: ${brain()}  (available: voice, harness)`);
       } else if (arg === "voice" || arg === "harness") {
         if (arg === brain()) push("sys", `brain: ${brain()} (already active)`);
@@ -859,6 +1005,10 @@ export function App() {
   }
 
   async function recordTurn(secs: number, dictateOnly: boolean): Promise<void> {
+    if (standalone()) {
+      push("sys", "voice and dictation need a paired PC — standalone chat is text-only");
+      return;
+    }
     try {
       setPhase("recording");
       push("sys", `recording ${secs}s…`);
@@ -904,6 +1054,10 @@ export function App() {
   async function startDictate(): Promise<void> {
     if (recState()) {
       await stopDictate();
+      return;
+    }
+    if (standalone()) {
+      push("sys", "dictation needs a paired PC — standalone chat is text-only");
       return;
     }
     let rec: Recorder;
@@ -1002,11 +1156,15 @@ export function App() {
     window.addEventListener("wheel", noZoomWheel, { passive: false });
     window.addEventListener("keydown", noZoomKeys);
     window.addEventListener("keydown", onGlobalKeys);
-    void refresh();
-    void fetchTitle(sessionId()).then((t) => {
-      if (t.trim()) setSessionName(t.trim());
-    });
-    pollTimer = window.setInterval(() => void refresh(), 5000);
+    if (getAPI()) {
+      void refresh();
+      void fetchTitle(sessionId()).then((t) => {
+        if (t.trim()) setSessionName(t.trim());
+      });
+    }
+    pollTimer = window.setInterval(() => {
+      if (getAPI()) void refresh();
+    }, 5000);
     if (getAPI()) void ensureSocket();
   });
   onCleanup(() => {
@@ -1056,6 +1214,17 @@ export function App() {
     return modelChoices().filter((c) => c.backend !== "qwen" && c.backend !== "bonsai");
   }
 
+  /** Empty-state subtitle that reflects standalone OpenCode vs paired PC. */
+  function greetingSubtitle(): string | undefined {
+    if (standalone()) {
+      return localHasKey()
+        ? `Standalone OpenCode · ${effectiveModel()}`
+        : "Standalone chat — add your OpenCode key in Settings";
+    }
+    if (mobile()) return "Connected to your PC — speak or type";
+    return undefined;
+  }
+
   function composer() {
     return (
       <div class="w-full">
@@ -1089,7 +1258,7 @@ export function App() {
           perf={perf()}
           onPerf={setPerf}
           models={modelChoices().map((c) => ({ name: c.name, label: c.label }))}
-          modelCurrent={modelCurrent()}
+          modelCurrent={effectiveModel()}
           onModelSelect={(name) => void sendText(`/model ${name}`)}
           onAttach={(f) => void attachFile(f)}
           onAttachUrl={attachUrl}
@@ -1097,6 +1266,8 @@ export function App() {
           onPasteClipboard={() => void pasteClipboard()}
           ctx={ctxPct()}
           sessionLabel={sessionName()}
+          voiceEnabled={bridgeOk()}
+          standalone={standalone()}
         />
         <ProjectBar
           projects={projects()}
@@ -1127,74 +1298,51 @@ export function App() {
         <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
 
         <div id="hero-scroll" class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto">
-          <Show when={!bridgeOk() && sessionId() !== SAMPLE_SID && (!mobile() || !hasReal())}>
-            <Show
-              when={mobile()}
-              fallback={
-                <div class="mx-auto mt-4 w-full max-w-4xl px-6">
-                  <div class="rounded-2xl bg-black/45 px-4 py-3 ring-1 ring-red-400/25 backdrop-blur">
-                    <p class="mb-2 text-center text-xs text-red-300/90">
-                      {bridgeUrl() ? `Can't reach the VoiceRT backend at ${bridgeUrl()}.` : "No PC connected yet."}{" "}
-                      On the PC start the VoiceRT desktop app, or run{" "}
-                      <span class="font-mono">python -m src.server --host 0.0.0.0</span>.
-                    </p>
-                    <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
-                  </div>
-                </div>
-              }
-            >
-              <div class="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8 md:px-6">
-                <div class="greet text-center">
-                  <svg viewBox="0 0 24 24" class="mx-auto h-10 w-10 text-white" fill="currentColor" aria-hidden="true">
-                    <path
-                      fill-rule="evenodd"
-                      clip-rule="evenodd"
-                      d="M2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12ZM13 6C13 5.44772 13.4477 5 14 5H16C16.5523 5 17 5.44772 17 6C17 6.55228 16.5523 7 16 7H14C13.4477 7 13 6.55228 13 6ZM14 9C13.4477 9 13 9.44772 13 10C13 10.5523 13.4477 11 14 11H19C19.5523 11 20 10.5523 20 10C20 9.44772 19 9 19 9H14ZM13 14C13 13.4477 13.4477 13 14 13H19C19.5523 13 20 13.4477 20 14C20 14.5523 19.5523 15 19 15H14C13.4477 15 13 14.5523 13 14ZM14 17C13.4477 17 13 17.4477 13 18C13 18.5523 13.4477 19 14 19H16C16.5523 19 17 18.5523 17 18C17 17.4477 16.5523 17 16 17H14Z"
-                    />
-                  </svg>
-                  <h1 class="mt-3 text-[22px] font-bold tracking-tight text-white">VoiceRT on your phone</h1>
-                  <p class="mt-1 text-[12px] text-white/45">
-                    Connect to VoiceRT on your PC over the same Wi-Fi.
-                  </p>
-                </div>
-                <div class="mt-5 rounded-3xl bg-black/45 p-4 ring-1 ring-white/10 backdrop-blur-xl">
-                  <Show when={bridgeUrl()}>
-                    <p class="mb-3 text-center text-[11px] text-amber-200/80">
-                      Can't reach {bridgeUrl()} — rescan the QR on the PC or enter a new code.
-                    </p>
-                  </Show>
-                  <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void switchRecent(SAMPLE_SID)}
-                  class="mt-4 text-center text-[11px] text-white/45 underline decoration-white/20 underline-offset-2"
-                >
-                  Explore the sample conversation offline
-                </button>
-              </div>
-            </Show>
-          </Show>
-
-          <Show when={!bridgeOk() && sessionId() !== SAMPLE_SID && mobile() && hasReal()}>
-            <div class="mx-auto mt-4 w-full max-w-md px-4">
-              <div class="rounded-2xl bg-black/45 p-3 ring-1 ring-red-400/25 backdrop-blur">
-                <p class="mb-2 text-center text-[11px] text-red-300/90">
-                  {bridgeUrl() ? `Connection lost to ${bridgeUrl()}.` : "No PC connected."}
+          <Show when={!bridgeOk() && !mobile() && sessionId() !== SAMPLE_SID}>
+            <div class="mx-auto mt-4 w-full max-w-4xl px-6">
+              <div class="rounded-2xl bg-black/45 px-4 py-3 ring-1 ring-red-400/25 backdrop-blur">
+                <p class="mb-2 text-center text-xs text-red-300/90">
+                  {bridgeUrl() ? `Can't reach the VoiceRT backend at ${bridgeUrl()}.` : "No PC connected yet."}{" "}
+                  On the PC start the VoiceRT desktop app, or run{" "}
+                  <span class="font-mono">python -m src.server --host 0.0.0.0</span>.
                 </p>
                 <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
               </div>
             </div>
           </Show>
 
+          <Show when={!bridgeOk() && mobile() && !!bridgeUrl() && sessionId() !== SAMPLE_SID && hasReal()}>
+            <div class="mx-auto mt-3 w-full max-w-md px-4">
+              <p class="rounded-2xl bg-amber-400/10 px-3 py-2 text-center text-[11px] text-amber-200/90 ring-1 ring-amber-300/20">
+                PC {bridgeUrl()} unreachable — continuing with standalone OpenCode chat.{" "}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  class="underline decoration-amber-200/30 underline-offset-2"
+                >
+                  Reconnect
+                </button>
+              </p>
+            </div>
+          </Show>
+
           <Show when={!hasReal()}>
-            <Show when={!mobile() || bridgeOk() || sessionId() === SAMPLE_SID}>
-            <div class="mx-auto flex min-h-full w-full max-w-4xl -translate-y-12 flex-col justify-center px-4 py-6 sm:px-6 sm:py-8 sm:-translate-y-24">
+            <div class="mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center px-4 py-5 sm:px-6 sm:py-8 sm:-translate-y-24">
               <Show when={!voiceMode()}>
-                <Greeting />
+                <Greeting subtitle={greetingSubtitle()} />
+              </Show>
+              <Show when={standalone() && !localHasKey()}>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  class="mx-auto mt-4 flex items-center gap-2 rounded-full bg-amber-400/10 px-3.5 py-2 text-[11px] text-amber-200/90 ring-1 ring-amber-300/25 transition hover:bg-amber-400/15"
+                >
+                  <span class="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  Add an OpenCode API key in Settings to start chatting
+                </button>
               </Show>
               <Show when={!voiceMode()}>
-                <div class="mt-6 sm:mt-8">{composer()}</div>
+                <div class="mt-5 sm:mt-8">{composer()}</div>
               </Show>
               <Show when={notices().length > 0}>
                 <div class="mt-4">
@@ -1202,7 +1350,6 @@ export function App() {
                 </div>
               </Show>
             </div>
-            </Show>
           </Show>
 
           <Show when={hasReal()}>
@@ -1373,8 +1520,8 @@ export function App() {
           </div>
         </div>
         </div>
-        <div class="winbar order-1 flex h-[calc(2.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between px-2 pt-[env(safe-area-inset-top)] text-white/60 sm:h-10 sm:pt-0">
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="winbar order-1 flex h-[calc(3.1rem+env(safe-area-inset-top))] shrink-0 items-center justify-between px-2.5 pt-[env(safe-area-inset-top)] text-white/60 sm:h-10 sm:px-2 sm:pt-0">
+        <div class="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             title={metricsOpen() ? "Collapse metrics drawer" : "Expand metrics drawer"}
             aria-label={metricsOpen() ? "Collapse metrics drawer" : "Expand metrics drawer"}
@@ -1382,7 +1529,7 @@ export function App() {
               setMetricsOpen((v) => !v);
               void refresh();
             }}
-            class="rawicon winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            class="rawicon winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
           >
             <span innerHTML={metricsOpen() ? collapseSvg : expandSvg} class="flex h-3.5 w-3.5 items-center justify-center" />
           </button>
@@ -1390,7 +1537,7 @@ export function App() {
             title={theme() === "light" ? "Switch to dark" : "Switch to light"}
             aria-label="Toggle dark / light theme"
             onClick={toggleTheme}
-            class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
           >
             <Show
               when={theme() === "light"}
@@ -1406,7 +1553,7 @@ export function App() {
               </svg>
             </Show>
           </button>
-          <Show when={brain() === "voice"}>
+          <Show when={brain() === "voice" && !standalone()}>
             <button
               title={voiceMode() ? "Exit voice mode" : "Enter voice mode"}
               aria-label="Toggle voice mode"
@@ -1424,7 +1571,7 @@ export function App() {
             title="Sample conversation"
             aria-label="Open sample conversation"
             onClick={() => void switchRecent(SAMPLE_SID)}
-            class={`winbar-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:w-7 max-sm:justify-center max-sm:px-0 ${
+            class={`winbar-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:w-8 max-sm:justify-center max-sm:px-0 ${
               sessionId() === SAMPLE_SID ? "bg-white/10 text-white" : "text-white/70"
             }`}
           >
@@ -1440,7 +1587,7 @@ export function App() {
             <button
               title="Current conversation"
               onClick={() => setConvOpen((v) => !v)}
-              class="winbar-btn flex h-6 max-w-28 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:max-w-44"
+              class="winbar-btn flex h-8 max-w-32 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:max-w-44"
             >
               <span class="truncate">{sessionName()}</span>
               <svg
@@ -1540,7 +1687,7 @@ export function App() {
               title="Pair phone (QR code)"
               aria-label="Pair phone with QR code"
               onClick={() => setPairOpen((v) => !v)}
-              class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+              class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
             >
               <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3 7V4h3M17 7V4h-3M3 13v3h3M17 13v3h-3M6 6h2v2H6zM12 6h2v2h-2zM6 12h2v2H6zM12 12h2v2h-2z" />
@@ -1551,7 +1698,7 @@ export function App() {
             title="Keyboard shortcuts (?)"
             aria-label="Open keyboard shortcuts"
             onClick={() => setShortcutsOpen((v) => !v)}
-            class="winbar-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden"
+            class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden sm:h-6 sm:w-6"
           >
             <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
               <rect x="2" y="6" width="16" height="10" rx="2" />
@@ -1559,12 +1706,12 @@ export function App() {
             </svg>
           </button>
           <button
-            title={`Settings — model: ${modelCurrent()}`}
-            aria-label={`Open settings (current model ${modelCurrent()})`}
+            title={`Settings — model: ${effectiveModel()}`}
+            aria-label={`Open settings (current model ${effectiveModel()})`}
             onClick={() => setSettingsOpen((v) => !v)}
-            class="winbar-btn flex h-6 min-w-6 shrink-0 items-center gap-1.5 rounded-full px-1.5 text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+            class="winbar-btn flex h-8 min-w-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:min-w-6 sm:px-1.5"
           >
-            <span class="max-w-28 truncate font-mono text-[11px] max-sm:hidden">{modelCurrent()}</span>
+            <span class="max-w-28 truncate font-mono text-[11px] max-sm:hidden">{effectiveModel()}</span>
             <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
@@ -1688,50 +1835,80 @@ export function App() {
               </button>
             </div>
             <div class="space-y-4 p-4 pt-1">
-              <div class="flex items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/10">
-                <span class="text-[10px] uppercase tracking-widest text-white/40">Active model</span>
-                <span class="max-w-56 truncate font-mono text-xs text-white/85">{modelCurrent()}</span>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/10">
+                <div class="min-w-0">
+                  <span class="text-[10px] uppercase tracking-widest text-white/40">Active model</span>
+                  <p class="mt-0.5 text-[10px] text-white/35">
+                    {standalone() ? "Standalone OpenCode on this device" : "Connected PC backend"}
+                  </p>
+                </div>
+                <span class="max-w-48 truncate font-mono text-xs text-white/85">{effectiveModel()}</span>
               </div>
               <div class="space-y-2">
-                <p class="text-[10px] uppercase tracking-widest text-white/40">Connection</p>
+                <p class="text-[10px] uppercase tracking-widest text-white/40">OpenCode</p>
                 <p class="-mt-1 text-[11px] text-white/45">
-                  {mobile() ? "Connected to" : "Talking to"}{" "}
-                  <span class="font-mono">{bridgeUrl() || "no PC yet"}</span>.
+                  {mobile()
+                    ? "Standalone chat on this phone uses the OpenCode API directly. Key and model stay on this device."
+                    : "The PC backend uses the OpenCode key from its environment or keychain. Use Providers below to manage backend keys."}
+                </p>
+                <Show when={mobile()}>
+                  <OpenCodePanel
+                    onChange={(cfg: OpenCodeConfig) => {
+                      setLocalModel(cfg.model);
+                      setLocalHasKey(!!cfg.apiKey.trim());
+                    }}
+                  />
+                </Show>
+              </div>
+              <div class="space-y-2">
+                <p class="text-[10px] uppercase tracking-widest text-white/40">
+                  Connection{mobile() ? " · optional" : ""}
+                </p>
+                <p class="-mt-1 text-[11px] text-white/45">
+                  {mobile()
+                    ? bridgeUrl() && bridgeOk()
+                      ? "Connected to your PC for voice, tools and local models."
+                      : "Pair a PC over the same Wi-Fi for voice and PC tools. Standalone chat works without one."
+                    : `Talking to ${bridgeUrl() || "no backend"}.`}
                 </p>
                 <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
               </div>
-              <div class="space-y-2">
-                <p class="text-[10px] uppercase tracking-widest text-white/40">Profile</p>
-                <p class="-mt-1 text-[11px] text-white/45">Tell the assistant who you are so replies fit you.</p>
-                <ProfilePanel />
-              </div>
-              <div class="space-y-2">
-                <p class="text-[10px] uppercase tracking-widest text-white/40">Providers</p>
-                <p class="-mt-1 text-[11px] text-white/45">Pick a provider, paste its key to save it in the OS keychain. The dot shows a stored key.</p>
-                <CustomProviderPick
-                  choices={cloudModels().map((c) => ({ name: c.name, label: c.label, model: c.model }))}
-                  current={modelCurrent()}
-                  onSelect={(name) => {
-                    void sendText(`/model ${name}`);
-                    setSettingsOpen(false);
-                  }}
-                />
-              </div>
-              <div class="space-y-2">
-                <p class="text-[10px] uppercase tracking-widest text-white/40">Models</p>
-                <p class="-mt-1 text-[11px] text-white/45">Download the local weights each leg needs into the app cache.</p>
-                <ModelsPanel
-                  onActivated={(name) => {
-                    setModelCurrent(name);
-                    saveModel(name);
-                  }}
-                />
-              </div>
-              <div class="space-y-2">
-                <p class="text-[10px] uppercase tracking-widest text-white/40">Updates</p>
-                <p class="-mt-1 text-[11px] text-white/45">Check the latest GitHub release for a newer app build.</p>
-                <UpdatePanel />
-              </div>
+              <Show when={!mobile()}>
+                <div class="space-y-2">
+                  <p class="text-[10px] uppercase tracking-widest text-white/40">Providers</p>
+                  <p class="-mt-1 text-[11px] text-white/45">Pick a provider, paste its key to save it in the OS keychain. The dot shows a stored key.</p>
+                  <CustomProviderPick
+                    choices={cloudModels().map((c) => ({ name: c.name, label: c.label, model: c.model }))}
+                    current={effectiveModel()}
+                    onSelect={(name) => {
+                      void sendText(`/model ${name}`);
+                      setSettingsOpen(false);
+                    }}
+                  />
+                </div>
+              </Show>
+              <Show when={!standalone()}>
+                <div class="space-y-2">
+                  <p class="text-[10px] uppercase tracking-widest text-white/40">Profile</p>
+                  <p class="-mt-1 text-[11px] text-white/45">Tell the assistant who you are so replies fit you.</p>
+                  <ProfilePanel />
+                </div>
+                <div class="space-y-2">
+                  <p class="text-[10px] uppercase tracking-widest text-white/40">Models</p>
+                  <p class="-mt-1 text-[11px] text-white/45">Download the local weights each leg needs into the app cache.</p>
+                  <ModelsPanel
+                    onActivated={(name) => {
+                      setModelCurrent(name);
+                      saveModel(name);
+                    }}
+                  />
+                </div>
+                <div class="space-y-2">
+                  <p class="text-[10px] uppercase tracking-widest text-white/40">Updates</p>
+                  <p class="-mt-1 text-[11px] text-white/45">Check the latest GitHub release for a newer app build.</p>
+                  <UpdatePanel />
+                </div>
+              </Show>
               <div class="space-y-2">
                 <p class="text-[10px] uppercase tracking-widest text-white/40">Feedback</p>
                 <div class="grid grid-cols-2 gap-2">
