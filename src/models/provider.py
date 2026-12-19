@@ -30,6 +30,7 @@ class ChatModel:
     """One factory for every cloud chat backend."""
 
     BACKENDS = (
+        "opencode",
         "groq",
         "gemini",
         "anthropic",
@@ -40,6 +41,7 @@ class ChatModel:
     )
 
     DEFAULTS = {
+        "opencode": "deepseek-v4.1-flash-free",
         "groq": "openai/gpt-oss-120b",
         "gemini": "gemini-3.5-flash",
         "anthropic": "claude-sonnet-4-5",
@@ -49,6 +51,7 @@ class ChatModel:
     }
 
     KEY_ENVS = {
+        "opencode": ("OPENCODE_API_KEY",),
         "groq": ("GROQ_API_KEY",),
         "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "anthropic": ("ANTHROPIC_API_KEY",),
@@ -58,6 +61,7 @@ class ChatModel:
         "openai_compat": ("OPENAI_COMPAT_API_KEY",),
     }
 
+    OPENCODE_BASE_URL = "https://opencode.ai/inference/openai/v1"
     OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
     DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 
@@ -65,6 +69,7 @@ class ChatModel:
     GLOBAL_FILE = "models.yaml"
 
     MODEL_ENVS = {
+        "opencode": ("OPENCODE_MODEL",),
         "groq": ("GROQ_MODEL",),
         "gemini": ("GEMINI_MODEL",),
         "anthropic": ("ANTHROPIC_MODEL",),
@@ -235,6 +240,10 @@ class ChatModel:
         want = str(model or "").strip()
         url = str(base_url or "").strip()
         match name:
+            case "opencode":
+                key = cls._need_key("opencode", api_key, "OpenCode")
+                base = url or os.environ.get("OPENCODE_BASE_URL", "").strip() or cls.OPENCODE_BASE_URL
+                return cls._openai_compat(want or cls.default_model("opencode"), key, base)
             case "groq":
                 key = cls._need_key("groq", api_key, "Groq")
                 return ChatGroq(

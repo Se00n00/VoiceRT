@@ -14,7 +14,7 @@ import os
 import yaml
 
 from src.agent.store import VoicertStore
-from src.app_config import DEFAULT_MCP_YAML, DEFAULT_MODELS, DEFAULT_SETTINGS
+from src.app_config import DEFAULT_BACKEND, DEFAULT_MCP_YAML, DEFAULT_MODELS, DEFAULT_SETTINGS
 from src.paths import VoicertPaths
 
 __all__ = ["VoicertSetup", "main"]
@@ -34,7 +34,7 @@ class VoicertSetup:
         VoicertSetup._dir(VoicertPaths.skills_dir(), created)
         VoicertSetup._file(VoicertPaths.mcp_path(), DEFAULT_MCP_YAML, created)
         models = yaml.safe_dump(
-            {"default_backend": "groq", "models": dict(DEFAULT_MODELS)},
+            {"default_backend": DEFAULT_BACKEND, "models": dict(DEFAULT_MODELS)},
             sort_keys=True,
         ) + "\n"
         VoicertSetup._file(VoicertPaths.models_path(), models, created)

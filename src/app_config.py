@@ -91,6 +91,7 @@ servers:
 """
 
 DEFAULT_BACKENDS = (
+    "opencode",
     "groq",
     "gemini",
     "anthropic",
@@ -101,6 +102,7 @@ DEFAULT_BACKENDS = (
 )
 
 DEFAULT_MODELS = {
+    "opencode": "deepseek-v4.1-flash-free",
     "groq": "openai/gpt-oss-120b",
     "gemini": "gemini-3.5-flash",
     "anthropic": "claude-sonnet-4-5",
@@ -109,6 +111,8 @@ DEFAULT_MODELS = {
     "deepseek": "deepseek-chat",
     "openai_compat": "",
 }
+
+DEFAULT_BACKEND = "opencode"
 
 DEFAULT_SETTINGS = {
     "permissions": {
@@ -120,7 +124,7 @@ DEFAULT_SETTINGS = {
         "system": "deny",
     },
     "defaults": {
-        "model_backend": "groq",
+        "model_backend": DEFAULT_BACKEND,
         "delegate_enabled": True,
         "worker_eager": False,
     },
@@ -182,7 +186,7 @@ class AppConfig:
 
     @staticmethod
     def default_backend() -> str:
-        """Configured default backend id or groq.
+        """Configured default backend id or opencode.
 
         ..
         """
@@ -197,7 +201,7 @@ class AppConfig:
                 hit = str(raw.get("default_backend", "") or "").strip()
                 if hit:
                     return hit
-        return "groq"
+        return DEFAULT_BACKEND
 
     @staticmethod
     def load_settings() -> dict:

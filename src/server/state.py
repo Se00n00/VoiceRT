@@ -143,6 +143,14 @@ MODEL_PROFILES = {
         "desc": "27B ternary sidecar via Prism-fork llama-server (ngl auto, 16K ctx)",
         "ready": True,
     },
+    "opencode": {
+        "name": "opencode",
+        "label": "deepseek-v4.1-flash-free",
+        "model": "deepseek-v4.1-flash-free",
+        "backend": "opencode",
+        "desc": "OpenCode API via LangChain (needs OPENCODE_API_KEY)",
+        "ready": True,
+    },
     "groq": {
         "name": "groq",
         "label": "gpt-oss-120b",
@@ -248,8 +256,8 @@ def visible_profiles() -> dict:
     return {k: v for k, v in MODEL_PROFILES.items() if profile_available(k)}
 
 
-DEFAULT_MODEL = "groq"
-"""Boot profile (groq/oss-120b); falls back to qwen without a key."""
+DEFAULT_MODEL = "opencode"
+"""Boot profile (OpenCode/free model); falls back to local/legacy legs."""
 
 _current_model = {"name": DEFAULT_MODEL, "packing": ""}
 
@@ -258,8 +266,8 @@ _current_model = {"name": DEFAULT_MODEL, "packing": ""}
 # the main LLM harness); "harness" runs just the LLM harness (text turns
 # only, no duplex voice). The LLM harness itself (cloud/local via
 # MODEL_PROFILES) is shared by both brains. The harness brain defaults to
-# groq: entering it stashes the voice brain's model in "prev_model" and
-# auto-switches, leaving it restores the stash.
+# DEFAULT_MODEL: entering it stashes the voice brain's model in
+# "prev_model" and auto-switches, leaving it restores the stash.
 _brain = {"mode": "voice", "prev_model": "", "prev_packing": ""}
 
 
@@ -273,13 +281,13 @@ def get_brain_mode() -> str:
 
 
 async def switch_brain_mode(mode: str) -> dict:
-    """Switch brains, defaulting the harness to groq. Never raises.
+    """Switch brains, defaulting the harness to DEFAULT_MODEL. Never raises.
 
-    Entering "harness" auto-switches the shared harness to groq (the
-    local qwen leg is a chat/router, not an agentic brain) and stashes
+    Entering "harness" auto-switches the shared harness to DEFAULT_MODEL
+    (the local qwen leg is a chat/router, not an agentic brain) and stashes
     the voice brain's model; returning to "voice" restores the stash
-    when it is still groq. Model failures ride along as out["model"],
-    the brain switch itself still lands.
+    when it is still DEFAULT_MODEL. Model failures ride along as
+    out["model"], the brain switch itself still lands.
     ..
     """
     name = str(mode or "").strip().lower()
@@ -292,16 +300,16 @@ async def switch_brain_mode(mode: str) -> dict:
     out: dict = {"kind": "ok", "mode": name}
     try:
         if name == "harness":
-            if (_current_model.get("name") or "") != "groq":
+            if (_current_model.get("name") or "") != DEFAULT_MODEL:
                 _brain["prev_model"] = str(_current_model.get("name") or "")
                 _brain["prev_packing"] = str(_current_model.get("packing") or "")
-                out["model"] = await switch_model("groq")
+                out["model"] = await switch_model(DEFAULT_MODEL)
         else:
             prev = str(_brain.get("prev_model") or "")
             prev_pack = str(_brain.get("prev_packing") or "")
             _brain["prev_model"] = ""
             _brain["prev_packing"] = ""
-            if prev and profile_available(prev) and (_current_model.get("name") or "") == "groq":
+            if prev and profile_available(prev) and (_current_model.get("name") or "") == DEFAULT_MODEL:
                 out["model"] = await switch_model(prev, packing=prev_pack)
     except Exception as exc:
         out["model"] = {"kind": "error", "message": str(exc)[:200]}

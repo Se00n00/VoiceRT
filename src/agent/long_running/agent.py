@@ -84,6 +84,7 @@ class LongRunningAgent:
         _backend = str(getattr(llm_cfg, "backend", "qwen") or "qwen").lower()
         if ChatModel.is_cloud_backend(_backend):
             _field = {
+                "opencode": "opencode_model",
                 "groq": "groq_model",
                 "gemini": "gemini_model",
                 "anthropic": "anthropic_model",
