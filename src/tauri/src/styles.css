@@ -3,6 +3,26 @@
 @import "@fontsource/jetbrains-mono/500.css";
 @import "@fontsource/jetbrains-mono/700.css";
 
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Only transcript text is selectable; app chrome and labels stay locked. */
+.chat-text,
+.chat-text * {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 body {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -151,17 +171,73 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.rawicon svg {
-  width: 100%;
-  height: 100%;
-}
-
 .thin-scroll::-webkit-scrollbar {
   width: 8px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.25);
   border-radius: 8px;
+}
+
+/* ---- top edge blur: messages soften as they scroll out of view ---- */
+.scroll-top-blur {
+  -webkit-backdrop-filter: blur(12px) saturate(1.05);
+  backdrop-filter: blur(12px) saturate(1.05);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.9) 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.9) 35%, transparent 100%);
+}
+
+/* ---------- Arch Linux theme: dark shell with Arch blue accents ---------- */
+.theme-arch .winbar {
+  color: rgba(214, 238, 250, 0.62) !important;
+}
+.theme-arch .winbar-btn {
+  color: rgba(214, 238, 250, 0.68) !important;
+}
+.theme-arch .winbar-btn:hover {
+  background: rgba(23, 147, 209, 0.16) !important;
+  color: #e8f8ff !important;
+}
+.theme-arch .winbar-btn.winclose:hover {
+  background: #dc2626 !important;
+  color: #fff !important;
+}
+.theme-arch .barmini {
+  color: rgba(214, 238, 250, 0.4) !important;
+}
+.theme-arch .bg-sky-400,
+.theme-arch .bg-sky-400\/90 {
+  background-color: #1793d1 !important;
+}
+.theme-arch .text-sky-200 {
+  color: #a7e6ff !important;
+}
+.theme-arch .text-sky-300 {
+  color: #7bd4f7 !important;
+}
+.theme-arch .text-sky-400 {
+  color: #35b6ea !important;
+}
+.theme-arch .bg-sky-400\/15 {
+  background-color: rgba(23, 147, 209, 0.15) !important;
+}
+.theme-arch .bg-sky-400\/25 {
+  background-color: rgba(23, 147, 209, 0.25) !important;
+}
+.theme-arch .ring-sky-300\/30 {
+  --tw-ring-color: rgba(53, 182, 234, 0.3) !important;
+}
+.theme-arch .ring-sky-400 {
+  --tw-ring-color: rgba(53, 182, 234, 0.8) !important;
+}
+.theme-arch .border-sky-400\/50 {
+  border-color: rgba(53, 182, 234, 0.5) !important;
+}
+
+/* Appearance picker stays readable when the light theme remaps white utilities. */
+.theme-light .theme-panel {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #10162a !important;
 }
 
 /* ---------- light theme (toggled from the bottom bar) ---------- */

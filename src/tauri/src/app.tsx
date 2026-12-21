@@ -3,6 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount }
 import { AskCard, Greeting, Transcript, suggestTypo, type AgentMode, type BrainMode, type Msg, type Perf } from "./components/Hero.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
 import { DitherBg } from "./components/DitherBg.js";
+import { Icon } from "./components/Icon.js";
 import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { ConnectionPanel } from "./components/ConnectionPanel.js";
@@ -11,10 +12,9 @@ import { OpenCodePanel } from "./components/OpenCodePanel.js";
 import { ModelsPanel } from "./components/ModelsPanel.js";
 import { ProfilePanel } from "./components/ProfilePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
+import { ThemePanel, type ThemeName, type WallpaperName } from "./components/ThemePanel.js";
 import { UpdatePanel } from "./components/UpdatePanel.js";
 import { WarpOrb } from "./components/WarpOrb.js";
-import collapseSvg from "./assets/collapse.svg?raw";
-import expandSvg from "./assets/expand.svg?raw";
 import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import { OpenCodeClient, OpenCodeStore, type OpenCodeConfig, type OpenCodeMessage } from "./api/opencode.js";
 import type { CotStepData } from "./components/chain-of-thought.js";
@@ -29,6 +29,28 @@ const FEEDBACK_URLS = {
   bug: "https://github.com/Se00n00/VoiceRT/issues/new?template=bug_report.yml",
   feature: "https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml",
 } as const;
+
+/** Saved appearance, defaulting fresh installs to the Arch Linux preset. */
+function loadTheme(): ThemeName {
+  try {
+    const saved = localStorage.getItem("voicert.theme");
+    if (saved === "light" || saved === "arch" || saved === "dark") return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return "arch";
+}
+
+/** Saved wallpaper, defaulting fresh installs to the animated Dither backdrop. */
+function loadWallpaper(): WallpaperName {
+  try {
+    const saved = localStorage.getItem("voicert.wallpaper");
+    if (saved === "none" || saved === "dither") return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return "dither";
+}
 
 function fmtDur(s: number): string {
   const h = Math.floor(s / 3600);
@@ -261,24 +283,33 @@ export function App() {
   const [projects, setProjects] = createSignal<Project[]>(ProjectStore.load());
   const [activeProject, setActiveProject] = createSignal<string | null>(ProjectStore.loadActive());
   const [hist, setHist] = createSignal<{ vram: number; gpu: number; cpu: number; ctx: number }[]>([]);
-  const [theme, setTheme] = createSignal<"dark" | "light">(
-    (() => {
-      try {
-        return localStorage.getItem("voicert.theme") === "light" ? "light" : "dark";
-      } catch {
-        return "dark";
-      }
-    })(),
-  );
+  const [theme, setTheme] = createSignal<ThemeName>(loadTheme());
+  const [wallpaper, setWallpaper] = createSignal<WallpaperName>(loadWallpaper());
+  const [themeOpen, setThemeOpen] = createSignal(false);
+
+  /** Persist one appearance value without letting storage failures break the UI. */
+  function persistAppearance(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* storage unavailable — keep the in-memory choice */
+    }
+  }
+
+  /** Apply a theme preset. */
+  function chooseTheme(next: ThemeName): void {
+    setTheme(next);
+    persistAppearance("voicert.theme", next);
+  }
+
+  /** Apply a wallpaper independently of the theme. */
+  function chooseWallpaper(next: WallpaperName): void {
+    setWallpaper(next);
+    persistAppearance("voicert.wallpaper", next);
+  }
 
   function toggleTheme(): void {
-    const next = theme() === "light" ? "dark" : "light";
-    setTheme(next);
-    try {
-      localStorage.setItem("voicert.theme", next);
-    } catch {
-      /* ignore */
-    }
+    chooseTheme(theme() === "light" ? "dark" : "light");
   }
 
   function touchRecent(id: string, name: string): void {
@@ -1288,29 +1319,24 @@ export function App() {
   return (
     <div
       class={`app-shell flex h-[100dvh] w-screen flex-col overflow-hidden ${
-        theme() === "light" ? "theme-light bg-[#dfe3ef]" : "bg-black"
+        theme() === "light"
+          ? "theme-light bg-[#dfe3ef]"
+          : theme() === "arch"
+            ? "theme-arch bg-[#020408]"
+            : "bg-black"
       }`}
     >
       <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-none sm:rounded-[18px]">
         <section class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none ring-1 ring-black sm:rounded-2xl">
-        <DitherBg scrollId="hero-scroll" light={theme() === "light"} />
+        <Show when={wallpaper() === "dither"}>
+          <DitherBg scrollId="hero-scroll" light={theme() === "light"} />
+        </Show>
         {/* Full-width top band uses the same eraser as chat: clean upper stage. */}
-        <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
+        <Show when={wallpaper() === "dither"}>
+          <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
+        </Show>
 
         <div id="hero-scroll" class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto">
-          <Show when={!bridgeOk() && !mobile() && sessionId() !== SAMPLE_SID}>
-            <div class="mx-auto mt-4 w-full max-w-4xl px-6">
-              <div class="rounded-2xl bg-black/45 px-4 py-3 ring-1 ring-red-400/25 backdrop-blur">
-                <p class="mb-2 text-center text-xs text-red-300/90">
-                  {bridgeUrl() ? `Can't reach the VoiceRT backend at ${bridgeUrl()}.` : "No PC connected yet."}{" "}
-                  On the PC start the VoiceRT desktop app, or run{" "}
-                  <span class="font-mono">python -m src.server --host 0.0.0.0</span>.
-                </p>
-                <ConnectionPanel bridge={bridgeUrl()} connected={bridgeOk()} onConnected={(u) => applyBridge(u)} />
-              </div>
-            </div>
-          </Show>
-
           <Show when={!bridgeOk() && mobile() && !!bridgeUrl() && sessionId() !== SAMPLE_SID && hasReal()}>
             <div class="mx-auto mt-3 w-full max-w-md px-4">
               <p class="rounded-2xl bg-amber-400/10 px-3 py-2 text-center text-[11px] text-amber-200/90 ring-1 ring-amber-300/20">
@@ -1428,6 +1454,10 @@ export function App() {
           </Show>
         </div>
 
+        <Show when={hasReal()}>
+          <div aria-hidden="true" class="scroll-top-blur pointer-events-none absolute inset-x-0 top-0 z-20 h-16 sm:h-20" />
+        </Show>
+
         <Show when={hasReal() && !voiceMode()}>
           <div class="relative z-10 shrink-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-3 md:mx-auto md:w-full md:max-w-4xl md:px-0">{composer()}</div>
         </Show>
@@ -1529,36 +1559,49 @@ export function App() {
               setMetricsOpen((v) => !v);
               void refresh();
             }}
-            class="rawicon winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
+            class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8"
           >
-            <span innerHTML={metricsOpen() ? collapseSvg : expandSvg} class="flex h-3.5 w-3.5 items-center justify-center" />
+            <Icon name="activity" />
           </button>
           <button
             title={theme() === "light" ? "Switch to dark" : "Switch to light"}
             aria-label="Toggle dark / light theme"
             onClick={toggleTheme}
-            class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
+            class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden sm:h-8 sm:w-8"
           >
-            <Show
-              when={theme() === "light"}
-              fallback={
-                <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-                  <circle cx="8" cy="8" r="3.2" />
-                  <path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M8.7 11.3l-1.3 1.3" />
-                </svg>
-              }
-            >
-              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" />
-              </svg>
-            </Show>
+            <Icon name={theme() === "light" ? "moon" : "sun"} />
           </button>
+          <div class="relative flex shrink-0 items-center">
+            <button
+              title="Theme & wallpaper"
+              aria-label="Choose theme and wallpaper"
+              aria-expanded={themeOpen()}
+              onClick={() => setThemeOpen((v) => !v)}
+              class={`winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8 ${
+                themeOpen() ? "bg-white/10 text-white" : "text-white/70"
+              }`}
+            >
+              <Icon name="palette" />
+            </button>
+            <Show when={themeOpen()}>
+              <div class="fixed inset-0 z-30" onClick={() => setThemeOpen(false)} />
+              <div class="fixed inset-x-2 bottom-[calc(3.6rem+env(safe-area-inset-bottom))] z-40 sm:absolute sm:inset-x-auto sm:bottom-full sm:left-0 sm:mb-2 sm:w-[22rem]">
+                <ThemePanel
+                  theme={theme()}
+                  wallpaper={wallpaper()}
+                  onTheme={chooseTheme}
+                  onWallpaper={chooseWallpaper}
+                  onClose={() => setThemeOpen(false)}
+                />
+              </div>
+            </Show>
+          </div>
           <Show when={brain() === "voice" && !standalone()}>
             <button
               title={voiceMode() ? "Exit voice mode" : "Enter voice mode"}
               aria-label="Toggle voice mode"
               onClick={() => void (voiceMode() ? stopVoiceMode() : enterVoiceMode())}
-              class={`relative h-5 w-5 shrink-0 overflow-hidden rounded-full transition active:scale-95 ${
+              class={`relative h-6 w-6 shrink-0 overflow-hidden rounded-full transition active:scale-95 ${
                 voiceMode()
                   ? "opacity-100 ring-2 ring-blue-400"
                   : "opacity-70 ring-1 ring-white/20 hover:opacity-100"
@@ -1567,19 +1610,6 @@ export function App() {
               <WarpOrb />
             </button>
           </Show>
-          <button
-            title="Sample conversation"
-            aria-label="Open sample conversation"
-            onClick={() => void switchRecent(SAMPLE_SID)}
-            class={`winbar-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:w-8 max-sm:justify-center max-sm:px-0 ${
-              sessionId() === SAMPLE_SID ? "bg-white/10 text-white" : "text-white/70"
-            }`}
-          >
-            <svg viewBox="0 0 20 20" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M5 3h7l3 3v11H5zM12 3v3h3M8.5 12h4M8.5 14.5h4" />
-            </svg>
-            <span class="max-sm:hidden">Sample</span>
-          </button>
           <div class="group relative flex shrink-0 items-center">
             <div class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden max-w-64 whitespace-normal break-all rounded-xl bg-black/90 px-3 py-2 font-mono text-[11px] text-white/80 ring-1 ring-white/15 group-hover:block">
               {sessionId()}
@@ -1587,19 +1617,10 @@ export function App() {
             <button
               title="Current conversation"
               onClick={() => setConvOpen((v) => !v)}
-              class="winbar-btn flex h-8 max-w-32 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:max-w-44"
+              class="winbar-btn flex h-9 max-w-32 items-center gap-1.5 rounded-full py-0 pl-2.5 pr-1.5 text-[11px] text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:max-w-44"
             >
               <span class="truncate">{sessionName()}</span>
-              <svg
-                viewBox="0 0 16 16"
-                class={`h-3.5 w-3.5 shrink-0 transition-transform ${convOpen() ? "rotate-180" : ""}`}
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              >
-                <path d="M4 6l4 4 4-4" />
-              </svg>
+              <Icon name="chevron-down" class={`h-4 w-4 shrink-0 transition-transform ${convOpen() ? "rotate-180" : ""}`} />
             </button>
             <Show when={convOpen()}>
               <div class="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur">
@@ -1687,35 +1708,27 @@ export function App() {
               title="Pair phone (QR code)"
               aria-label="Pair phone with QR code"
               onClick={() => setPairOpen((v) => !v)}
-              class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:w-6"
+              class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8"
             >
-              <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 7V4h3M17 7V4h-3M3 13v3h3M17 13v3h-3M6 6h2v2H6zM12 6h2v2h-2zM6 12h2v2H6zM12 12h2v2h-2z" />
-              </svg>
+              <Icon name="qr-code" />
             </button>
           </Show>
           <button
             title="Keyboard shortcuts (?)"
             aria-label="Open keyboard shortcuts"
             onClick={() => setShortcutsOpen((v) => !v)}
-            class="winbar-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden sm:h-6 sm:w-6"
+            class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden sm:h-8 sm:w-8"
           >
-            <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-              <rect x="2" y="6" width="16" height="10" rx="2" />
-              <path d="M6 10h.01M10 10h.01M14 10h.01M7 13h6" />
-            </svg>
+            <Icon name="keyboard" />
           </button>
           <button
             title={`Settings — model: ${effectiveModel()}`}
             aria-label={`Open settings (current model ${effectiveModel()})`}
             onClick={() => setSettingsOpen((v) => !v)}
-            class="winbar-btn flex h-8 min-w-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-6 sm:min-w-6 sm:px-1.5"
+            class="winbar-btn flex h-9 min-w-9 shrink-0 items-center gap-1.5 rounded-full px-2 text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:min-w-8 sm:px-1.5"
           >
             <span class="max-w-28 truncate font-mono text-[11px] max-sm:hidden">{effectiveModel()}</span>
-            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
+            <Icon name="settings" />
           </button>
           <span class="barmini truncate font-mono text-[11px] text-white/30 max-sm:hidden">{metricsMini()}</span>
           <Show when={isTauri() && !mobile()}>
@@ -1724,31 +1737,25 @@ export function App() {
               title="Minimize"
               aria-label="Minimize"
               onClick={() => void winAction("min")}
-              class="winbar-btn flex h-7 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+              class="winbar-btn flex h-8 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-white"
             >
-              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M3.5 8h9" />
-              </svg>
+              <Icon name="minus" class="h-4 w-4" />
             </button>
             <button
               title="Maximize / restore"
               aria-label="Maximize or restore"
               onClick={() => void winAction("max")}
-              class="winbar-btn flex h-7 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-white"
+              class="winbar-btn flex h-8 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-white/10 hover:text-white"
             >
-              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8">
-                <rect x="3.5" y="3.5" width="9" height="9" rx="1.5" />
-              </svg>
+              <Icon name="square" class="h-3.5 w-3.5" />
             </button>
             <button
               title="Close"
               aria-label="Close"
               onClick={() => void winAction("close")}
-              class="winbar-btn winclose flex h-7 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-red-600 hover:text-white"
+              class="winbar-btn winclose flex h-8 w-10 items-center justify-center rounded-md text-white/55 transition-colors duration-200 hover:bg-red-600 hover:text-white"
             >
-              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M4 4l8 8M12 4l-8 8" />
-              </svg>
+              <Icon name="x" class="h-4 w-4" />
             </button>
             </div>
           </Show>

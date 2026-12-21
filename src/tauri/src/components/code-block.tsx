@@ -70,7 +70,7 @@ export function CodeBlockView(props: { language?: string; filename?: string; cod
           {copied() ? "copied" : "copy"}
         </button>
       </div>
-      <pre class="thin-scroll overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed text-white/80">
+      <pre class="chat-text thin-scroll overflow-x-auto px-3 pb-3 font-mono text-xs leading-relaxed text-white/80">
         <code>{props.code}</code>
       </pre>
     </div>

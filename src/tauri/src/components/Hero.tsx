@@ -583,7 +583,7 @@ function RichText(props: { text: string }) {
               <CodeBlockView language={p.language} code={p.code} />
             </div>
           ) : (
-            <p class="whitespace-pre-wrap break-words">{p.text}</p>
+            <p class="chat-text whitespace-pre-wrap break-words">{p.text}</p>
           )
         }
       </For>
@@ -632,7 +632,7 @@ export function Transcript(props: { msgs: Msg[] }) {
                       <div class="mb-0.5 flex items-center justify-between text-[10px] uppercase tracking-widest opacity-60">
                         <span>{m.who === "agent" ? "Agent" : m.who === "err" ? "Error" : "System"}</span>
                       </div>
-                      {m.who === "agent" ? <RichText text={m.text} /> : <p class="whitespace-pre-wrap break-words">{m.text}</p>}
+                      {m.who === "agent" ? <RichText text={m.text} /> : <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>}
                     </div>
                   }
                 >
