@@ -21,13 +21,13 @@ type WallpaperOption = {
   preview: string;
 };
 
-const THEMES: ThemeOption[] = [
+export const THEMES: ThemeOption[] = [
   { id: "dark", label: "Dark", preview: "linear-gradient(135deg, #05070b 0%, #1a2330 100%)" },
   { id: "light", label: "Light", preview: "linear-gradient(135deg, #dfe3ef 0%, #ffffff 100%)" },
   { id: "arch", label: "Arch Linux", preview: "linear-gradient(135deg, #020408 0%, #0b5f8f 100%)" },
 ];
 
-const WALLPAPERS: WallpaperOption[] = [
+export const WALLPAPERS: WallpaperOption[] = [
   {
     id: "dither",
     label: "Dither",

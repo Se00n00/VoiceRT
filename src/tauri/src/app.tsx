@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { AskCard, Greeting, Transcript, suggestTypo, type AgentMode, type BrainMode, type Msg, type Perf } from "./components/Hero.js";
+import { BottomDock, type DockNotice } from "./components/BottomDock.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
 import { DitherBg } from "./components/DitherBg.js";
 import { Icon } from "./components/Icon.js";
@@ -9,6 +10,7 @@ import { KbdCombo } from "./components/Kbd.js";
 import { ConnectionPanel } from "./components/ConnectionPanel.js";
 import { CustomProviderPick } from "./components/Keys.js";
 import { OpenCodePanel } from "./components/OpenCodePanel.js";
+import { Onboarding } from "./components/Onboarding.js";
 import { ModelsPanel } from "./components/ModelsPanel.js";
 import { ProfilePanel } from "./components/ProfilePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
@@ -50,6 +52,15 @@ function loadWallpaper(): WallpaperName {
     /* storage unavailable */
   }
   return "dither";
+}
+
+/** Whether the first-run welcome tour was already finished or skipped. */
+function loadOnboarded(): boolean {
+  try {
+    return localStorage.getItem("voicert.onboarded") === "1";
+  } catch {
+    return false;
+  }
 }
 
 function fmtDur(s: number): string {
@@ -286,6 +297,7 @@ export function App() {
   const [theme, setTheme] = createSignal<ThemeName>(loadTheme());
   const [wallpaper, setWallpaper] = createSignal<WallpaperName>(loadWallpaper());
   const [themeOpen, setThemeOpen] = createSignal(false);
+  const [onboardingOpen, setOnboardingOpen] = createSignal(!loadOnboarded());
 
   /** Persist one appearance value without letting storage failures break the UI. */
   function persistAppearance(key: string, value: string): void {
@@ -306,6 +318,28 @@ export function App() {
   function chooseWallpaper(next: WallpaperName): void {
     setWallpaper(next);
     persistAppearance("voicert.wallpaper", next);
+  }
+
+  /** Close the welcome tour and remember it so it only auto-opens once. */
+  function finishOnboarding(): void {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem("voicert.onboarded", "1");
+    } catch {
+      /* storage unavailable — still closed for this session */
+    }
+  }
+
+  /** Leave the tour and open the key settings it pointed at. */
+  function openSettingsFromOnboarding(): void {
+    finishOnboarding();
+    setSettingsOpen(true);
+  }
+
+  /** Reopen the welcome tour from the Settings sheet. */
+  function replayOnboarding(): void {
+    setSettingsOpen(false);
+    setOnboardingOpen(true);
   }
 
   function toggleTheme(): void {
@@ -1237,7 +1271,59 @@ export function App() {
 
   // Centered until the first real turn; docked at the bottom afterwards.
   const hasReal = createMemo(() => msgs().some((m) => m.who === "you" || m.who === "agent"));
+  const chatMsgs = createMemo(() => msgs().filter((m) => m.who !== "sys" && m.who !== "err"));
   const notices = createMemo(() => msgs().filter((m) => m.who === "sys" || m.who === "err"));
+
+  /** Remove one dismissed notice from the transcript feed. */
+  function dismissNotice(id: string): void {
+    setMsgs((ms) => ms.filter((m) => m.id !== id));
+  }
+
+  /** Centered bottom notices: live warnings plus sys/err transcript lines. */
+  const dockNotices = createMemo<DockNotice[]>(() => {
+    const out: DockNotice[] = [];
+    if (!bridgeOk() && mobile() && !!bridgeUrl() && sessionId() !== SAMPLE_SID && hasReal()) {
+      out.push({
+        id: "bridge-down",
+        tone: "warning",
+        text: `PC ${bridgeUrl()} unreachable — continuing with standalone OpenCode chat.`,
+        actionLabel: "Reconnect",
+        onAction: () => setSettingsOpen(true),
+      });
+    }
+    if (bridgeOk() && (warming() || (!agentLoaded() && !warmError()))) {
+      out.push({
+        id: "warming",
+        tone: "info",
+        text: "Backend is warming — first run downloads the local voice models. This can take a few minutes.",
+      });
+    }
+    if (bridgeOk() && warmError()) {
+      out.push({
+        id: "warm-error",
+        tone: "error",
+        text: `Backend warm failed: ${warmError()}`,
+      });
+    }
+    if (standalone() && !localHasKey()) {
+      out.push({
+        id: "opencode-key",
+        tone: "warning",
+        text: "Add an OpenCode API key in Settings to start chatting.",
+        actionLabel: "Open settings",
+        onAction: () => setSettingsOpen(true),
+      });
+    }
+    for (const m of notices()) {
+      out.push({
+        id: `msg-${m.id}`,
+        tone: m.who === "err" ? "error" : "info",
+        text: m.text,
+        onDismiss: () => dismissNotice(m.id),
+      });
+    }
+    return out;
+  });
 
   const [modelRestored, setModelRestored] = createSignal(false);
 
@@ -1256,9 +1342,24 @@ export function App() {
     return undefined;
   }
 
+  /** Answer the pending HITL/permission request and clear it. */
+  function answerConfirm(ok: boolean): void {
+    sock.confirm(ok);
+    setConfirmAction(null);
+  }
+
   function composer() {
     return (
       <div class="w-full">
+        <BottomDock
+          notices={dockNotices()}
+          permission={confirmAction()}
+          policy={bridgeOk() ? (legs()?.policy ?? null) : null}
+          autoMode={autoMode()}
+          onAllow={() => answerConfirm(true)}
+          onDeny={() => answerConfirm(false)}
+          onToggleAuto={toggleAuto}
+        />
         <AskCard
           value={input()}
           onInput={setInput}
@@ -1337,61 +1438,18 @@ export function App() {
         </Show>
 
         <div id="hero-scroll" class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto">
-          <Show when={!bridgeOk() && mobile() && !!bridgeUrl() && sessionId() !== SAMPLE_SID && hasReal()}>
-            <div class="mx-auto mt-3 w-full max-w-md px-4">
-              <p class="rounded-2xl bg-amber-400/10 px-3 py-2 text-center text-[11px] text-amber-200/90 ring-1 ring-amber-300/20">
-                PC {bridgeUrl()} unreachable — continuing with standalone OpenCode chat.{" "}
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  class="underline decoration-amber-200/30 underline-offset-2"
-                >
-                  Reconnect
-                </button>
-              </p>
-            </div>
-          </Show>
-
           <Show when={!hasReal()}>
             <div class="mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center px-4 py-5 sm:px-6 sm:py-8 sm:-translate-y-24">
               <Show when={!voiceMode()}>
                 <Greeting subtitle={greetingSubtitle()} />
               </Show>
-              <Show when={standalone() && !localHasKey()}>
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  class="mx-auto mt-4 flex items-center gap-2 rounded-full bg-amber-400/10 px-3.5 py-2 text-[11px] text-amber-200/90 ring-1 ring-amber-300/25 transition hover:bg-amber-400/15"
-                >
-                  <span class="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  Add an OpenCode API key in Settings to start chatting
-                </button>
-              </Show>
               <Show when={!voiceMode()}>
                 <div class="mt-5 sm:mt-8">{composer()}</div>
-              </Show>
-              <Show when={notices().length > 0}>
-                <div class="mt-4">
-                  <Transcript msgs={notices()} />
-                </div>
               </Show>
             </div>
           </Show>
 
           <Show when={hasReal()}>
-
-          <Show when={bridgeOk() && (warming() || (!agentLoaded() && !warmError()))}>
-            <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-amber-200/80">
-              Backend is warming — first run downloads the local voice models. This can take a few
-              minutes.
-            </p>
-          </Show>
-
-          <Show when={bridgeOk() && !!warmError()}>
-            <p class="mx-auto mt-3 max-w-4xl px-6 text-center text-xs text-red-300/80">
-              Backend warm failed: <span class="font-mono">{warmError()}</span>
-            </p>
-          </Show>
 
           <Show when={busy()}>
             <div class="mx-auto mt-3 flex max-w-4xl items-center justify-center gap-2.5 px-6">
@@ -1414,40 +1472,9 @@ export function App() {
             </div>
           </Show>
 
-          <Show when={confirmAction()}>
-            <div class="mx-auto mt-4 max-w-4xl rounded-[20px] bg-black/25 p-1.5 backdrop-blur-lg">
-            <div class="rounded-2xl bg-[#241304]/80 p-4 text-white ring-1 ring-amber-300/30 backdrop-blur-xl">
-              <p class="text-sm font-semibold text-amber-200">Confirm this action?</p>
-              <pre class="thin-scroll mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-white/75">
-                {JSON.stringify(confirmAction(), null, 2)}
-              </pre>
-              <div class="mt-3 flex gap-2">
-                <button
-                  onClick={() => {
-                    sock.confirm(true);
-                    setConfirmAction(null);
-                  }}
-                  class="rounded-xl bg-emerald-400 px-4 py-2 text-sm font-semibold text-black"
-                >
-                  Allow
-                </button>
-                <button
-                  onClick={() => {
-                    sock.confirm(false);
-                    setConfirmAction(null);
-                  }}
-                  class="rounded-xl bg-white/10 px-4 py-2 text-sm text-white"
-                >
-                  Deny
-                </button>
-              </div>
-            </div>
-            </div>
-          </Show>
-
             <Show when={showHistory()}>
               <div class="mx-auto mt-4 w-full px-6 pb-2 md:max-w-4xl md:px-0">
-                <Transcript msgs={msgs()} />
+                <Transcript msgs={chatMsgs()} />
               </div>
             </Show>
             <div aria-hidden="true" class="mx-auto w-full max-w-4xl px-6" style={{ height: "55vh" }} />
@@ -1463,21 +1490,36 @@ export function App() {
         </Show>
 
         <Show when={voiceMode()}>
-          <div
-            class="pointer-events-none absolute inset-x-0 bottom-0 z-30 backdrop-blur-lg"
-            style={{
-              "mask-image": "linear-gradient(to top, black 55%, transparent 100%)",
-              "-webkit-mask-image": "linear-gradient(to top, black 55%, transparent 100%)",
-            }}
-          >
-            <ReactVoiceMode
-              micStream={() => voiceStream()}
-              sid={() => sessionId()}
-              apiBase={bridgeUrl()}
-              authToken={getToken()}
-              onTranscript={(who, text) => pushVoiceTranscript(who === "user" ? "you" : "agent", text)}
-              onError={(m) => push("err", `mic: ${m}`)}
-            />
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col">
+            <Show when={dockNotices().length > 0 || !!confirmAction()}>
+              <div class="pointer-events-auto mx-auto w-full max-w-3xl px-3 pb-2">
+                <BottomDock
+                  notices={dockNotices()}
+                  permission={confirmAction()}
+                  policy={null}
+                  autoMode={autoMode()}
+                  onAllow={() => answerConfirm(true)}
+                  onDeny={() => answerConfirm(false)}
+                  onToggleAuto={toggleAuto}
+                />
+              </div>
+            </Show>
+            <div
+              class="backdrop-blur-lg"
+              style={{
+                "mask-image": "linear-gradient(to top, black 55%, transparent 100%)",
+                "-webkit-mask-image": "linear-gradient(to top, black 55%, transparent 100%)",
+              }}
+            >
+              <ReactVoiceMode
+                micStream={() => voiceStream()}
+                sid={() => sessionId()}
+                apiBase={bridgeUrl()}
+                authToken={getToken()}
+                onTranscript={(who, text) => pushVoiceTranscript(who === "user" ? "you" : "agent", text)}
+                onError={(m) => push("err", `mic: ${m}`)}
+              />
+            </div>
           </div>
         </Show>
 
@@ -1818,6 +1860,18 @@ export function App() {
           </div>
         </div>
       </Show>
+      <Show when={onboardingOpen()}>
+        <Onboarding
+          mobile={mobile()}
+          hasKey={localHasKey()}
+          theme={theme()}
+          wallpaper={wallpaper()}
+          onTheme={chooseTheme}
+          onWallpaper={chooseWallpaper}
+          onOpenSettings={openSettingsFromOnboarding}
+          onDone={finishOnboarding}
+        />
+      </Show>
       <Show when={settingsOpen()}>
         <div class={`fixed inset-0 z-50 bg-black/60 ${mobile() ? "p-0" : "grid place-items-center p-4"}`} onClick={() => setSettingsOpen(false)}>
           <div
@@ -1850,6 +1904,19 @@ export function App() {
                   </p>
                 </div>
                 <span class="max-w-48 truncate font-mono text-xs text-white/85">{effectiveModel()}</span>
+              </div>
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/10">
+                <div class="min-w-0">
+                  <span class="text-[10px] uppercase tracking-widest text-white/40">Welcome tour</span>
+                  <p class="mt-0.5 text-[10px] text-white/35">Replay the three-step intro.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={replayOnboarding}
+                  class="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-[11px] text-white/80 transition hover:bg-white/15 hover:text-white"
+                >
+                  Replay
+                </button>
               </div>
               <div class="space-y-2">
                 <p class="text-[10px] uppercase tracking-widest text-white/40">OpenCode</p>
