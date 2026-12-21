@@ -28,16 +28,42 @@ const MODEL_STORAGE = "voicert.opencode.model";
 const BASE_STORAGE = "voicert.opencode.baseUrl";
 const SUPPRESS_ENV_STORAGE = "voicert.opencode.noenv";
 
-export const DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/openai/v1";
-export const DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash-free";
-export const OPENCODE_FREE_MODELS = [
+export const DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
+export const DEFAULT_OPENCODE_MODEL = "subq-savant-1.4-free";
+export const OPENCODE_MODELS = [
+  "subq-savant-1.4-free",
+  "deepseek-v4.1-flash",
+  "glm-5.3",
+  "glm-5.3-flash",
+  "mimo-v2.6-flash",
+  "gpt-5.6-luna",
+  "kimi-k3",
+  "minimax-m3",
+] as const;
+
+const LEGACY_BASE_URLS = new Set(["https://opencode.ai/inference/openai/v1"]);
+const LEGACY_MODELS = new Set([
   "deepseek-v4.1-flash-free",
   "big-pickle",
   "mimo-v2.6-flash-free",
   "nemotron-3.5-lightning-free",
   "iceman-free",
   "hy4-flash-free",
-] as const;
+]);
+
+/** Generate one session id per app run; OpenCode Go requires the header. */
+function newSessionId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    /* fall through to timestamp id */
+  }
+  return `voicert-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+const OPENCODE_SESSION_ID = newSessionId();
 
 const MAX_REPLY_ERROR_CHARS = 400;
 const REQUEST_TIMEOUT_MS = 120000;
@@ -72,9 +98,13 @@ export class OpenCodeStore {
     const suppressEnv = readLocal(SUPPRESS_ENV_STORAGE) === "1";
     const savedKey = readLocal(KEY_STORAGE).trim();
     const apiKey = savedKey || (suppressEnv ? "" : ENV_KEY);
-    const model = readLocal(MODEL_STORAGE).trim() || ENV_MODEL || DEFAULT_OPENCODE_MODEL;
-    const baseUrl = readLocal(BASE_STORAGE).trim() || ENV_BASE || DEFAULT_OPENCODE_BASE_URL;
-    return { apiKey, model, baseUrl };
+    const model = readLocal(MODEL_STORAGE).trim();
+    const effectiveModel =
+      (model && !LEGACY_MODELS.has(model) ? model : "") || ENV_MODEL || DEFAULT_OPENCODE_MODEL;
+    const savedBase = readLocal(BASE_STORAGE).trim().replace(/\/+$/, "");
+    const baseUrl =
+      (savedBase && !LEGACY_BASE_URLS.has(savedBase) ? savedBase : "") || ENV_BASE || DEFAULT_OPENCODE_BASE_URL;
+    return { apiKey, model: effectiveModel, baseUrl };
   }
 
   /** Whether a key is available without asking the user to configure one. */
@@ -189,6 +219,7 @@ export class OpenCodeClient {
             apiKey: config.apiKey,
             model: config.model,
             baseUrl: config.baseUrl,
+            sessionId: OPENCODE_SESSION_ID,
             messages,
             maxTokens: 2048,
           },
@@ -211,6 +242,7 @@ export class OpenCodeClient {
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${config.apiKey}`,
+          "x-opencode-session": OPENCODE_SESSION_ID,
         },
         body: JSON.stringify({
           model: config.model,

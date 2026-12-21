@@ -5,9 +5,16 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [solid(), tailwindcss()],
   clearScreen: false,
+  optimizeDeps: {
+    // Only scan the app's index.html, not thousands of HTML files in src-tauri.
+    entries: ["index.html"],
+  },
   server: {
     port: 1420,
     strictPort: true,
+    watch: {
+      ignored: ["**/src-tauri/**"],
+    },
   },
   build: {
     outDir: "dist",

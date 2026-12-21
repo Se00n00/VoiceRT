@@ -5,11 +5,11 @@
 //! reqwest/rustls; used by src/tauri/src/api/opencode.ts.
 
 use std::sync::Once;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-const DEFAULT_BASE_URL: &str = "https://opencode.ai/inference/openai/v1";
+const DEFAULT_BASE_URL: &str = "https://opencode.ai/inference/go/openai/v1";
 const REQUEST_TIMEOUT_S: u64 = 120;
 const MAX_ERROR_CHARS: usize = 500;
 
@@ -29,6 +29,8 @@ pub struct OpenCodeRequest {
     #[serde(default)]
     pub base_url: String,
     #[serde(default)]
+    pub session_id: String,
+    #[serde(default)]
     pub messages: Vec<OpenCodeMessage>,
     #[serde(default)]
     pub max_tokens: Option<u32>,
@@ -43,6 +45,18 @@ pub struct OpenCodeReply {
 }
 
 static CRYPTO_INIT: Once = Once::new();
+
+/// Generate a fallback session id when the caller did not provide one.
+///
+/// OpenCode Go routing requires an x-opencode-session header on every request.
+/// ..
+fn fallback_session_id() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    format!("voicert-{}-{nanos}", std::process::id())
+}
 
 /// Install the ring crypto provider once before reqwest builds a TLS client.
 ///
@@ -184,6 +198,12 @@ pub async fn opencode_chat(request: OpenCodeRequest) -> Result<OpenCodeReply, St
     let base = request.base_url.trim().trim_end_matches('/');
     let base = if base.is_empty() { DEFAULT_BASE_URL } else { base };
     let url = format!("{base}/chat/completions");
+    let session = request.session_id.trim();
+    let session = if session.is_empty() {
+        fallback_session_id()
+    } else {
+        session.to_string()
+    };
     let mut body = serde_json::json!({
         "model": model,
         "messages": request.messages,
@@ -195,6 +215,7 @@ pub async fn opencode_chat(request: OpenCodeRequest) -> Result<OpenCodeReply, St
     let resp = client
         .post(&url)
         .header("Authorization", format!("Bearer {key}"))
+        .header("x-opencode-session", session)
         .header("Content-Type", "application/json")
         .json(&body)
         .send()

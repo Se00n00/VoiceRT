@@ -12,6 +12,7 @@ by VoiceAgent, eval instead of branching inline.
 """
 
 import os
+import uuid
 
 from dotenv import load_dotenv, set_key
 from langchain_anthropic import ChatAnthropic
@@ -41,7 +42,7 @@ class ChatModel:
     )
 
     DEFAULTS = {
-        "opencode": "deepseek-v4.1-flash-free",
+        "opencode": "subq-savant-1.4-free",
         "groq": "openai/gpt-oss-120b",
         "gemini": "gemini-3.5-flash",
         "anthropic": "claude-sonnet-4-5",
@@ -61,7 +62,7 @@ class ChatModel:
         "openai_compat": ("OPENAI_COMPAT_API_KEY",),
     }
 
-    OPENCODE_BASE_URL = "https://opencode.ai/inference/openai/v1"
+    OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
     OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
     DEEPSEEK_BASE_URL = "https://api.deepseek.com"
 
@@ -80,6 +81,7 @@ class ChatModel:
     }
 
     _LOADED = False
+    _OPENCODE_SESSION = ""
 
     @staticmethod
     def _dotenv_path() -> str:
@@ -214,6 +216,20 @@ class ChatModel:
             f"ABORT: no {label} API key. Set {envs[0]} in the environment."
         )
 
+    @classmethod
+    def _opencode_session(cls) -> str:
+        """Stable per-process session id required by OpenCode Go routing.
+
+        OPENCODE_SESSION_ID overrides when set; otherwise one UUID per process.
+        ..
+        """
+        override = os.environ.get("OPENCODE_SESSION_ID", "").strip()
+        if override:
+            return override
+        if not cls._OPENCODE_SESSION:
+            cls._OPENCODE_SESSION = str(uuid.uuid4())
+        return cls._OPENCODE_SESSION
+
     @staticmethod
     def _openai_compat(model: str, key: str, base_url: str | None, headers: dict | None = None) -> object:
         """Build ChatOpenAI for one OpenAI-compatible endpoint.
@@ -243,7 +259,8 @@ class ChatModel:
             case "opencode":
                 key = cls._need_key("opencode", api_key, "OpenCode")
                 base = url or os.environ.get("OPENCODE_BASE_URL", "").strip() or cls.OPENCODE_BASE_URL
-                return cls._openai_compat(want or cls.default_model("opencode"), key, base)
+                headers = {"x-opencode-session": cls._opencode_session()}
+                return cls._openai_compat(want or cls.default_model("opencode"), key, base, headers)
             case "groq":
                 key = cls._need_key("groq", api_key, "Groq")
                 return ChatGroq(

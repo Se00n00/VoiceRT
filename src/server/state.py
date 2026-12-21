@@ -145,8 +145,8 @@ MODEL_PROFILES = {
     },
     "opencode": {
         "name": "opencode",
-        "label": "deepseek-v4.1-flash-free",
-        "model": "deepseek-v4.1-flash-free",
+        "label": "subq-savant-1.4-free",
+        "model": "subq-savant-1.4-free",
         "backend": "opencode",
         "desc": "OpenCode API via LangChain (needs OPENCODE_API_KEY)",
         "ready": True,

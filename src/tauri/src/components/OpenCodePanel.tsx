@@ -7,7 +7,7 @@ import { Show, createSignal, onMount } from "solid-js";
 import {
   DEFAULT_OPENCODE_BASE_URL,
   DEFAULT_OPENCODE_MODEL,
-  OPENCODE_FREE_MODELS,
+  OPENCODE_MODELS,
   OpenCodeStore,
   type OpenCodeConfig,
 } from "../api/opencode.js";
@@ -97,7 +97,7 @@ export function OpenCodePanel(props: { onChange?: (config: OpenCodeConfig) => vo
         <span class="text-[10px] uppercase tracking-widest text-white/40">Model</span>
         <input
           type="text"
-          list="opencode-free-models"
+          list="opencode-models"
           autocomplete="off"
           spellcheck={false}
           value={model()}
@@ -106,8 +106,8 @@ export function OpenCodePanel(props: { onChange?: (config: OpenCodeConfig) => vo
           aria-label="OpenCode model"
           class="w-full rounded-xl bg-white/[0.03] px-3 py-2.5 font-mono text-base text-white/85 placeholder:text-white/30 ring-1 ring-white/10 outline-none focus:ring-white/25 sm:text-xs"
         />
-        <datalist id="opencode-free-models">
-          {OPENCODE_FREE_MODELS.map((name) => (
+        <datalist id="opencode-models">
+          {OPENCODE_MODELS.map((name) => (
             <option value={name} />
           ))}
         </datalist>
@@ -148,8 +148,8 @@ export function OpenCodePanel(props: { onChange?: (config: OpenCodeConfig) => vo
       </div>
 
       <p class="text-[11px] leading-relaxed text-white/40">
-        Stored only on this device and sent directly to OpenCode. Free models may be rate-limited
-        or need OpenCode Go.
+        Stored only on this device and sent directly to OpenCode Go. SubQ Savant 1.4 Free
+        (`subq-savant-1.4-free`) is included; paid models need Go credits.
       </p>
       <Show when={note()}>
         <p class="text-[11px] text-emerald-200/80">{note()}</p>
