@@ -1,0 +1,20 @@
+# Deploy only the root product site (index.html + assets/ + vercel.json).
+.git
+.github
+.venv
+.pytest_cache
+__pycache__
+benchmarks
+docs
+engine
+eval
+packaging
+src
+tests
+third_party
+.env
+.env.example
+*.md
+*.py
+*.toml
+*.lock
