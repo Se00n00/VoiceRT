@@ -7,11 +7,12 @@ One backend on `:8004`, started by the Tauri client or manually in development.
 | Command | Port | Purpose |
 |---|---|---|
 | `PYTHONPATH=. .venv/bin/python -m src.server` | 8004 | FastAPI backend (voice + text + GUI) |
-| `cd src/tauri && npm run dev` | — | Tauri + SolidJS client (dev backend manual) |
+| `cd src/frontend && npm run dev` | — | Tauri + SolidJS client (dev backend manual) |
 | `voicert` (bundled release) | 8004 | Tauri client spawns `backend-dist` and kills it on exit |
 
-**Run one at a time.** Two agents = two weight copies = CUDA OOM on a 4 GB
-card.
+**Run one at a time.** Two agents = two weight copies = duplicated RAM and
+contention on the Rust inference sidecar (and CUDA OOM if any GPU path is
+active on a 4 GB card).
 
 ## 6.2 `src/server` — the backend
 
@@ -43,8 +44,10 @@ Supporting pieces (`src/server/state.py`): `_build_llm`, `_free_llm_gpu`,
 Turn work is dispatched with `asyncio.create_task`.
 
 `/model/switch` to an explicitly warmed leg resets the lazy-worker latch
-(`state.py: switch_model`); if the new sidecar only attached to the old server,
-it re-warms after the old close so the swap never commits a dead port.
+(`state.py: switch_model`); offline profiles share the `voicert-infer`
+sidecar, which keeps resident qwen/whisper/kokoro/bonsai slots and unloads
+the outgoing LLM before committing the new one so the swap never leaves a
+dead engine or doubled weights.
 
 `/health` must stay liveness-safe — it answers before the agent exists, which
 is what lets the GUI show `backend down` versus `warming` correctly.
@@ -75,7 +78,8 @@ Turn failures surface as an `error` event; the socket stays open.
 | audio over the cap | `audio ... exceeds ... cap` | `CascadePipeline` guard |
 | weights missing | warm error | leg warm (reported in `missing`) |
 | queue timeout | `server saturated ...` | `AdmissionQueue` |
-| VRAM guard tripped | budget error | `check_budget` |
+| RAM/VRAM guard tripped | `GuardRefusal` | `preflight` / `check_budget` |
+| Rust binary missing | warm error with build hint | `rust_engine.py` |
 
 ## 6.6 Process hygiene
 

@@ -22,11 +22,11 @@ pydantic==2.13.5
 pygetwindow==0.0.9; sys_platform == 'win32'
 python-dotenv==1.2.3
 pyyaml==6.0.3
-silero-vad[audio]==6.2.3
+silero-vad==6.2.3
 soundfile==0.14.0
 starlette==1.6.0
-torch==2.6.0+cpu
-torchaudio==2.6.0+cpu
+torch==2.6.0; sys_platform == 'darwin'
+torch==2.6.0+cpu; sys_platform != 'darwin'
 transformers==5.17.0
 uvicorn==0.52.4
 websockets>=14,<18

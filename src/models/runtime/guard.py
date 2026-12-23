@@ -35,7 +35,7 @@ SMI_TIMEOUT_S = 5
 COMPILE_RESERVE_MB = 400.0
 
 # Conservative per-backend warm estimates (weights + KV + working set).
-# The fused legs re-check precisely at build (check_budget); these only
+# Offline legs run in the pure-Rust engine on CPU/RAM; the RAM rows only
 # need to be sane enough to stop a doomed warm before it starts.
 LEG_VRAM_MB = {
     "qwen": 2000.0,
@@ -239,20 +239,18 @@ def release_tenant_lock() -> None:
 def sidecar_gpu_estimate(backend: str, config=None) -> tuple[bool, float]:
     """(needs_gpu, vram_mb) for the sidecar backend.
 
-    Only bonsai parks anything in VRAM (``-ngl`` layers); everything
-    else returns ``(False, 0.0)``. Cloud backends never
-    touch this path — they are stock LangChain models, not sidecars.
+    The Rust Bonsai engine runs on CPU/RAM, so no leg parks VRAM.
+    Cloud backends never touch this path — they are stock LangChain
+    models, not sidecars.
     """
     if str(backend) != "bonsai":
         return False, 0.0
     try:
-        from src.models.bonsai import BonsaiLlamaCpp
+        from src.models.rust_engine import RustBonsaiLeg
 
-        return BonsaiLlamaCpp.gpu_estimate(config)
+        return RustBonsaiLeg.gpu_estimate(config)
     except Exception:
-        # Unknown layout: assume it may touch the card (tenant lock +
-        # driver check) but price no VRAM beyond that.
-        return True, 0.0
+        return False, 0.0
 
 
 def _ram_avail_gb() -> float:

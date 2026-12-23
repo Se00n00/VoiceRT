@@ -50,7 +50,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 | # | Part | |
 |---|---|---|
-| 07 | [Models](docs/architecture/05-models.md) | four legs, backends, streaming, VRAM |
+| 07 | [Models](docs/architecture/05-models.md) | four legs, pure-Rust offline engine, cloud providers, streaming |
 | 08 | [Processes](docs/architecture/06-processes.md) | backend endpoints, startup-warm trap |
 | 09 | [Inference](docs/architecture/07-inference.md) | retired custom runtime |
 | 10 | [Packaging](docs/packaging.md) | bundled backend, installers, release CI |
@@ -142,17 +142,17 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 ─── 03 ~ / MODELS ─────────────────────────────────────────────────────────────────────────────────────
 
-  leg  backend     port   notes
-  ───  ──────────  ─────  ─────────────────────────────────────────────────────────────
-  VAD  —           —      Silero ONNX, CPU, RTF 0.01
-  STT  —           —      Whisper-base, RTF 0.02
-  LLM  qwen        fused  Qwen3-0.6B, max_tokens 48, max_seq 8192
-  LLM  bonsai      8081   Ternary-Bonsai-2-27B GGUF  ← the worker
-  TTS  —           —      Kokoro-82M, RTF 0.045
+  leg  backend     notes
+  ───  ──────────  ─────────────────────────────────────────────────────────────
+  VAD  —           Silero ONNX on CPU (unchanged)
+  STT  —           Whisper-base, pure-Rust CPU/RAM
+  LLM  qwen        Qwen3-0.6B, pure-Rust CPU/RAM, max_tokens 48
+  LLM  bonsai      Ternary-Bonsai-2-27B PTQ1_0 GGUF, pure-Rust CPU/RAM ← the worker
+  TTS  —           Kokoro-82M, pure-Rust CPU/RAM
 
-  bonsai speaks HTTP as a sidecar; qwen is fused in-process.
-  assert_cuda_leg() fails fast, so a CPU fallback can never fake a benchmark.
-  ONE GPU process at a time - two models on a 4GB card is an OOM, not a slowdown.
+  All offline legs share one persistent `voicert-infer serve` sidecar
+  (`src/models/inference/`, JSON-lines RPC); cloud profiles need no weights.
+  The local engine runs process-at-a-time over its resident model slots.
 
   ┌── TTS voices (Kokoro catalogue: 54 voices · 9 languages) ───────────────────┐
   │  list_voices(lang, gender)     describe_voices()   * = current voice        │
@@ -180,8 +180,8 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 - **Voice** — four-leg Silero VAD → Whisper-base STT → LLM → Kokoro-82M TTS loop with clause-streamed audio, 54 voices across 9 languages, full-duplex WebRTC calls, barge-in, and a fast single-shot lane measured at 551 ms TTFA on a 4 GB laptop GPU.
 - **Agent harness** — one planner with tag-narrowed specialists, 10 middleware layers, 28 MCP tools behind deny/confirm gates, Docker turn sandboxing, and three-tier L1/L2/L3 memory with SQLite sessions.
-- **Models** — fused Triton Qwen3-0.6B, a 27B Ternary Bonsai sidecar, seven cloud LLM profiles, live hot-swap, and OS-keychain API keys.
-- **Desktop & packaging** — Tauri 2 app on `:8004` with dictation, metrics, sessions, and a WebRTC overlay; relocatable CPython 3.12 runtime and native Linux `.deb` / Windows `.exe` installers.
+- **Models** — pure-Rust offline engine (`voicert-infer`) for Whisper-base, Kokoro-82M, Qwen3-0.6B and Bonsai 2 27B PTQ1_0, cloud provider auto-discovery + in-app GitHub OAuth device login + BYOK for nine providers, live hot-swap, and OS-keychain API keys.
+- **Desktop & packaging** — Tauri 2 app on `:8004` with dictation, metrics, sessions, and a WebRTC overlay; relocatable CPython 3.12 runtime and native Linux AppImage / `.deb` / `.rpm`, macOS (Apple silicon) `.dmg`, and Windows `.exe` installers, plus an unsigned iOS `.ipa` and Android source build.
 - **License** — source-available under the Business Source License 1.1, converting to Apache 2.0 on 2030-12-31.
 
 Full feature list, install steps, fixes, and known gaps: [docs/CHANGELOG.md](docs/CHANGELOG.md).

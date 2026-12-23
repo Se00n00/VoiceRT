@@ -25,13 +25,9 @@ class LlmConfig(BaseModel):
 
     model: str = "Qwen/Qwen3-0.6B"
     # Backend switch.
-    #  - "qwen" = fused Qwen3 path — DEFAULT: 0.6B fused on CUDA, ~1.4GB
-    #    VRAM, no extra download on a box that already has the weights.
-    #    NOTE: a 0.6B is a chat/routing brain, not a tool
-    #    harness — the agentic leg wants "bonsai" below.
-    #  - "bonsai" = Ternary Bonsai 2 27B via Prism-fork llama.cpp sidecar
-    #    (-ngl auto from free VRAM, 16K ctx) — the WORKER brain for the
-    #    full tool harness; STT/TTS keep the GPU, the rest offloads.
+    #  - "qwen" = pure-Rust Qwen3-0.6B leg on CPU/RAM (default chat/router).
+    #  - "bonsai" = Ternary Bonsai 2 27B GGUF leg in the same Rust engine;
+    #    the WORKER brain for the full tool harness.
     #  - cloud backends = stock LangChain chat models (no local
     #    weights) — use src/models/provider.ChatModel.get, not here.
     backend: str = "qwen"
@@ -40,24 +36,19 @@ class LlmConfig(BaseModel):
     device: str = "cuda"
     system_prompt: str = SYSTEM_PROMPT
     thinking: bool = False  # Qwen3 <think> traces (stripped from output)
-    # Ternary Bonsai 2 27B via Prism-fork llama.cpp sidecar (OFFLOAD:
-    # -ngl auto from free VRAM — partial on 4GB, full on T4+).
-    # Select with backend="bonsai". Needs prism-b10658+ server binary.
+    # Ternary Bonsai 2 27B (PTQ1_0 GGUF) loaded by the pure-Rust inference
+    # engine. Select with backend="bonsai". The legacy sidecar fields below
+    # stay for config back-compat and are ignored by the Rust leg.
     bonsai_gguf: str = "auto"  # explicit GGUF path or "auto" (HF cache)
-    bonsai_packing: str = "ptq1_0"  # or "pq2_0" (bigger, faster prefill)
-    bonsai_mmproj: str = "auto"  # vision tower, or "skip" for text-only
-    bonsai_port: int = 8081
-    bonsai_ctx: int = 16384
-    bonsai_ngl: str = "auto"  # int, or "auto" = probe free VRAM at warm
-    bonsai_cache_k: str = "q4_0"
-    bonsai_threads: int = 0  # 0 = server default
-    bonsai_thinking: int | None = 128  # reasoning budget, None = server
-    # default (unbounded think — minutes per step at ~1 tok/s on 4GB),
-    # 0 disables it. 128 is the low leash: short traces stay live in the
-    # think bubble, runaway reasoning gets cut instead of stalling the
-    # turn. Agentic scores were measured thinking-on; raise or set None
-    # when quality matters more than latency.
-    bonsai_bin: str = "auto"  # explicit Prism-fork llama-server or "auto"
+    bonsai_packing: str = "ptq1_0"  # PTQ1_0 GGUF packing (only supported)
+    bonsai_mmproj: str = "auto"  # ignored: Rust leg is text-only
+    bonsai_port: int = 8081  # ignored legacy sidecar field
+    bonsai_ctx: int = 2048  # matches Rust engine MAX_CTX
+    bonsai_ngl: str = "auto"  # ignored: Rust leg runs on CPU/RAM
+    bonsai_cache_k: str = "q4_0"  # ignored legacy sidecar field
+    bonsai_threads: int = 0  # 0 = engine default
+    bonsai_thinking: int | None = 128  # ignored legacy sidecar field
+    bonsai_bin: str = "auto"  # ignored legacy sidecar field
     # Cloud model names (used by src/models/provider, kept here so old
     # configs with cloud backends still parse; LlmModel itself
     # no longer serves cloud backends).
@@ -108,11 +99,7 @@ class LlmToken(BaseModel):
 
 
 class LlmModel:
-    """Async facade over the proven Qwen leg + HF chat template.
-
-    Fused path is mandatory (QwenFused batched, KV-cache aware) — no legacy
-    fallback.
-    """
+    """Async facade over the pure-Rust Qwen/Bonsai legs + HF chat template."""
 
     SIDECAR_BACKENDS = ("bonsai",)
     """Backends owning inference off-process (no local weights)."""
@@ -186,13 +173,20 @@ class LlmModel:
         ..
         """
         backend = str(getattr(getattr(llm, "config", None), "backend", ""))
+        leg = llm._backend()
+        if getattr(leg, "is_rust", False):
+            check = getattr(leg, "_health", None)
+            if callable(check) and not check():
+                raise SystemExit(
+                    f"ABORT: {backend or 'local'} Rust engine unhealthy. "
+                    f"Build src/models/inference and retry.")
+            return f"rust {backend or 'qwen'}"
         if backend in LlmModel.SIDECAR_BACKENDS:
-            leg = llm._backend()
             url = getattr(leg, "base_url", "?")
             if not leg._health():
                 raise SystemExit(
-                    f"ABORT: {backend} sidecar unhealthy at {url}. "
-                    f"Start llama-server first (see S0) and retry.")
+                    f"ABORT: {backend} Rust sidecar unhealthy at {url}. "
+                    f"Build src/models/inference and retry.")
             return f"sidecar {url}"
         return LlmModel.assert_cuda_leg(llm, what)
 
@@ -327,24 +321,11 @@ class LlmModel:
         if self._leg is None:
             backend = getattr(self.config, "backend", "qwen") or "qwen"
             if backend == "bonsai":
-                # 27B-ternary sidecar (Prism-fork llama-server, -ngl auto).
-                # NOTE: resolved BEFORE any torch/CUDA probe — ngl probing
-                # reads VRAM without initializing torch state.
-                from src.models.bonsai import BonsaiLlamaCpp
+                # 27B ternary GGUF resident in the pure-Rust engine.
+                from src.models.rust_engine import RustBonsaiLeg
 
-                self._leg = BonsaiLlamaCpp(
-                    gguf_path=getattr(self.config, "bonsai_gguf", "auto"),
+                self._leg = RustBonsaiLeg(
                     packing=getattr(self.config, "bonsai_packing", "ptq1_0"),
-                    mmproj=getattr(self.config, "bonsai_mmproj", "auto"),
-                    port=getattr(self.config, "bonsai_port", 8081),
-                    n_ctx=getattr(self.config, "bonsai_ctx", 16384),
-                    n_gpu_layers=getattr(self.config, "bonsai_ngl", "auto"),
-                    cache_type_k=getattr(self.config, "bonsai_cache_k",
-                                         "q4_0"),
-                    threads=getattr(self.config, "bonsai_threads", 0),
-                    thinking_budget=getattr(self.config, "bonsai_thinking",
-                                            None),
-                    server_bin=getattr(self.config, "bonsai_bin", "auto"),
                 )
                 return self._leg
             from src.models.provider import ChatModel
@@ -355,19 +336,11 @@ class LlmModel:
                     f"model now — use src/models/provider.ChatModel.get, "
                     f"not LlmModel."
                 )
-            import torch
+            from src.models.rust_engine import RustQwenLeg
 
-            device = self.config.device
-            if device.startswith("cuda") and not torch.cuda.is_available():
-                device = "cpu"
-            # fused Qwen3 model: src/models/qwen.py (1 fused layer x28, batched, KV-cache)
-            from src.models.qwen import QwenFused
-
-            self._leg = QwenFused(
-                device=device,
+            self._leg = RustQwenLeg(
                 model=self.config.model,
                 max_seq=self.config.max_seq,
-                max_new_tokens=self.config.max_tokens,
             )
         return self._leg
 
@@ -383,23 +356,19 @@ class LlmModel:
         # (wedged driver, second tenant, unfit VRAM/RAM) instead of hanging.
         from src.models.runtime.guard import (
             LEG_RAM_MB,
-            LEG_VRAM_MB,
             preflight,
         )
 
         _be = str(getattr(self.config, "backend", ""))
         if _be in LlmModel.SIDECAR_BACKENDS:
-            # Bonsai parks -ngl layers in VRAM: price them so the worker
-            # cannot silently claim a full card. Pure-CPU sidecars skip
-            # the GPU checks entirely.
+            # Rust Bonsai runs on CPU/RAM; no GPU leg is claimed.
             from src.models.runtime.guard import sidecar_gpu_estimate
 
             _need_gpu, _vram = sidecar_gpu_estimate(_be, self.config)
             preflight(f"llm warm [{_be}]", vram_mb=_vram,
                       needs_gpu=_need_gpu)
         else:
-            preflight(f"llm warm [{_be}]",
-                      vram_mb=LEG_VRAM_MB.get(_be, 2000.0),
+            preflight(f"llm warm [{_be}]", needs_gpu=False,
                       ram_mb=LEG_RAM_MB.get(_be, 1500.0))
         # warm tokenizer first (lightweight) — except sidecar legs, which
         # need no local tokenizer (GGUF repos ship none; gated downloads
@@ -563,13 +532,13 @@ class LlmModel:
                 out = await asyncio.to_thread(
                     leg.generate, ids, limit, stop_strings=stop)
             except TypeError:
-                # Leg without native stop support (fused/q4k): plain call.
+                # Leg without native stop support: plain call.
                 out = await asyncio.to_thread(
                     leg.generate, ids, int(max_tokens or self.config.max_tokens))
         else:
             out = await asyncio.to_thread(
                 leg.generate, ids, int(max_tokens or self.config.max_tokens))
-        # QwenFused returns {"ids": [..] } batched dict; handle both
+        # Local Rust leg returns {"ids": [...]} batched dict; handle both
         raw_ids = out["ids"] if isinstance(out, dict) else out
         if isinstance(raw_ids, list) and raw_ids and isinstance(raw_ids[0], list):
             raw_ids = raw_ids[0] if len(raw_ids)==1 else raw_ids  # shouldn't happen for single
@@ -596,8 +565,6 @@ class LlmModel:
         calls the non-streamed path makes). ``stop`` is forwarded to legs
         with native stop support so a tool call ends at the envelope.
         """
-        import torch
-
         leg = self._backend()
         if getattr(leg, "is_sidecar", False):
             # CPU sidecar (Gemma): text pieces straight through; token_id
@@ -647,26 +614,24 @@ class LlmModel:
 
         def _run():
             try:
-                with torch.no_grad():
-                    # QwenFused.generate returns dict, not stream; emulate stream via generate then chunk
-                    # Prefer generate_stream if available (legacy QwenEngine), else fallback to generate
-                    if hasattr(leg, "generate_stream"):
-                        try:
-                            it = (leg.generate_stream(ids, limit, stop_strings=stop)
-                                  if stop else leg.generate_stream(ids, limit))
-                        except TypeError:
-                            # Leg without native stop support: plain stream.
-                            it = leg.generate_stream(ids, limit)
-                        for i, (tok_id, ttft) in enumerate(it):
-                            loop.call_soon_threadsafe(
-                                queue.put_nowait, ("tok", (tok_id, ttft, i == 0)))
-                    else:
-                        out = leg.generate(ids, limit)
-                        raw = out["ids"] if isinstance(out, dict) else out
-                        if isinstance(raw, list) and raw and isinstance(raw[0], list):
-                            raw = raw[0]
-                        for i, tok_id in enumerate(raw if isinstance(raw, list) else []):
-                            loop.call_soon_threadsafe(queue.put_nowait, ("tok", (tok_id, 0.0, i == 0)))
+                # RustQwenLeg returns a full dict; emulate streaming by token ids.
+                if hasattr(leg, "generate_stream"):
+                    try:
+                        it = (leg.generate_stream(ids, limit, stop_strings=stop)
+                              if stop else leg.generate_stream(ids, limit))
+                    except TypeError:
+                        # Leg without native stop support: plain stream.
+                        it = leg.generate_stream(ids, limit)
+                    for i, (tok_id, ttft) in enumerate(it):
+                        loop.call_soon_threadsafe(
+                            queue.put_nowait, ("tok", (tok_id, ttft, i == 0)))
+                else:
+                    out = leg.generate(ids, limit)
+                    raw = out["ids"] if isinstance(out, dict) else out
+                    if isinstance(raw, list) and raw and isinstance(raw[0], list):
+                        raw = raw[0]
+                    for i, tok_id in enumerate(raw if isinstance(raw, list) else []):
+                        loop.call_soon_threadsafe(queue.put_nowait, ("tok", (tok_id, 0.0, i == 0)))
                 loop.call_soon_threadsafe(queue.put_nowait, ("end", None))
             except Exception as exc:  # noqa: BLE001 - forwarded to consumer
                 loop.call_soon_threadsafe(queue.put_nowait, ("err", exc))

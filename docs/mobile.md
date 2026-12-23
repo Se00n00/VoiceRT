@@ -1,11 +1,54 @@
-# Mobile app (Android), standalone chat, and optional QR pairing
+# Mobile apps (iOS and Android), standalone chat, and optional QR pairing
 
-VoiceRT on Android works standalone: chat runs directly against the OpenCode
-API (OpenCode Go endpoint, default free model `subq-savant-1.4-free`) through a native Tauri
-command, with the key, model and conversation history stored on the device.
-Pairing over the same Wi-Fi with a PC is optional and unlocks voice mode,
-tools and local models. The phone does not bundle the Python backend or model
-weights.
+VoiceRT on Android and iOS works standalone: chat runs directly against the
+OpenCode API (OpenCode Go endpoint, default free model `subq-savant-1.4-free`)
+through a native Tauri command, with the key, model and conversation history
+stored on the device. Pairing over the same Wi-Fi with a PC is optional and
+unlocks voice mode, tools and local models. The phone does not bundle the
+Python backend or model weights.
+
+## iOS
+
+The iOS companion uses the same standalone OpenCode chat and optional LAN
+pairing. `src-tauri/tauri.ios.conf.json` clears the desktop backend resources
+so the app ships without the Python runtime.
+
+### Unsigned .ipa
+
+Each release attaches `VoiceRT_<version>_unsigned.ipa`, built in CI with
+`tauri ios build --no-sign`. It is not signed for the App Store or for a
+device; install it by re-signing with your Apple ID (Xcode, Apple
+Configurator, Sideloadly, AltStore) or build from source below.
+
+### Build from source
+
+Prerequisites: macOS with Xcode, `xcodegen`, `cocoapods`, Rust with the iOS
+target, and Node 22.
+
+```bash
+rustup target add aarch64-apple-ios
+brew install xcodegen cocoapods
+cd src/frontend
+npm ci
+npm run ios:init
+```
+
+Add microphone and camera usage descriptions to the generated
+`Info.plist` under `src-tauri/gen/apple/<App>_iOS/Info.plist` (CI applies the
+same entries with PlistBuddy):
+
+- `NSMicrophoneUsageDescription` — VoiceRT records your voice for dictation and calls.
+- `NSCameraUsageDescription` — VoiceRT scans pairing QR codes with the camera.
+
+Then build the unsigned IPA or run on a device/simulator:
+
+```bash
+npm run ios:build -- --no-sign   # gen/apple/build/arm64/VoiceRT.ipa
+npm run ios:dev
+```
+
+Pair the phone with a desktop backend over LAN as described below; the iOS
+shell grants microphone and camera permission requests from the WebView.
 
 ## Standalone OpenCode chat
 
@@ -14,7 +57,7 @@ Configuration stays in the device's local storage. For a ready-to-use debug APK
 built from this machine, pass the key at build time (never commit it):
 
 ```bash
-cd src/tauri
+cd src/frontend
 VITE_OPENCODE_API_KEY=oc_sk_... VITE_OPENCODE_MODEL=subq-savant-1.4-free npm run android:build -- --debug
 ```
 
@@ -56,7 +99,7 @@ tools) and NDK, with `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` set.
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-cd src/tauri
+cd src/frontend
 npm ci
 npm run android:init
 ```

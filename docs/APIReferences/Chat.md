@@ -2,7 +2,7 @@
 
 **Pure Qwen chat without tools**
 
-Chunked text chat on the fused leg only. No tools, no confirms, no
+Chunked text chat on the local LLM leg only. No tools, no confirms, no
 delegate, and it refuses unless the qwen profile is active (so weights
 never double-load next to voice). Turns append to the shared session.
 

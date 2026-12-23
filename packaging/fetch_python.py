@@ -7,6 +7,7 @@ to ``<dest>/python`` so the backend bundle can run without a system Python.
 import argparse
 import json
 import os
+import platform
 import shutil
 import tarfile
 import tempfile
@@ -23,9 +24,25 @@ API_TAG = (
 )
 TRIPLES = {
     "linux": "x86_64-unknown-linux-gnu",
+    "macos-arm64": "aarch64-apple-darwin",
+    "macos-x64": "x86_64-apple-darwin",
     "windows": "x86_64-pc-windows-msvc",
 }
 PYTHON_SERIES = "3.12"
+
+
+def host_target() -> str:
+    """Return the packaging target name for the current host platform.
+
+    ..
+    """
+    system = platform.system().lower()
+    if system == "windows":
+        return "windows"
+    if system == "darwin":
+        machine = platform.machine().lower()
+        return "macos-x64" if machine in ("x86_64", "amd64") else "macos-arm64"
+    return "linux"
 
 
 class PythonRuntime:
@@ -39,7 +56,9 @@ class PythonRuntime:
         self.force = bool(force)
         self.release_tag = self.tag
         if self.target not in TRIPLES:
-            raise ValueError(f"unknown target {target!r}; use linux or windows")
+            raise ValueError(
+                f"unknown target {target!r}; use "
+                f"{', '.join(sorted(TRIPLES))}")
 
     def asset_name(self, release: dict) -> str:
         """Pick the install-only archive for this target.
@@ -144,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="fetch python-build-standalone")
     parser.add_argument("--target", default="linux", choices=sorted(TRIPLES))
-    parser.add_argument("--dest", default="src/tauri/src-tauri/backend-dist")
+    parser.add_argument("--dest", default="src/frontend/src-tauri/backend-dist")
     parser.add_argument("--tag", default="")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)

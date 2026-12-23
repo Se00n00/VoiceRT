@@ -37,9 +37,9 @@ plan (`max_sessions 1`, `conservative: true`) instead of a crash.
 
 Notes for the skeptical reader:
 
-- The Qwen KV-cache is statically preallocated per engine
-  (`models/qwen.py:KVCache`), not per session — pricing it 1:1 per busy
-  session is a deliberate over-estimate (safety > cleverness on 4 GB).
+- The Qwen KV-cache is allocated inside the Rust engine per model slot
+  (`src/models/inference/src/qwen.rs`), not per session — pricing it 1:1 per
+  busy session is a deliberate legacy over-estimate for optional GPU paths.
 - History assumes the worst case: full 20-turn sessions at max tokens.
   Real usage is usually lighter, so the plan under-promises.
 - `prompt_tokens=200` covers system prompt + history headroom.

@@ -20,8 +20,9 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 
-from src.agent.keystore import get_secret
+from src.agent.keystore import get_secret, has_secret
 from src.app_config import AppConfig
+from src.models import integrations
 from src.setup import VoicertSetup
 
 __all__ = ["ChatModel"]
@@ -32,6 +33,7 @@ class ChatModel:
 
     BACKENDS = (
         "opencode",
+        "github_copilot",
         "groq",
         "gemini",
         "anthropic",
@@ -43,6 +45,7 @@ class ChatModel:
 
     DEFAULTS = {
         "opencode": "subq-savant-1.4-free",
+        "github_copilot": "gpt-4o-mini",
         "groq": "openai/gpt-oss-120b",
         "gemini": "gemini-3.5-flash",
         "anthropic": "claude-sonnet-4-5",
@@ -53,6 +56,7 @@ class ChatModel:
 
     KEY_ENVS = {
         "opencode": ("OPENCODE_API_KEY",),
+        "github_copilot": ("GITHUB_COPILOT_TOKEN",),
         "groq": ("GROQ_API_KEY",),
         "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "anthropic": ("ANTHROPIC_API_KEY",),
@@ -65,12 +69,14 @@ class ChatModel:
     OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
     OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
     DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+    COPILOT_BASE_URL = "https://api.githubcopilot.com"
 
     GLOBAL_DIR = "~/.config/voicert"
     GLOBAL_FILE = "models.yaml"
 
     MODEL_ENVS = {
         "opencode": ("OPENCODE_MODEL",),
+        "github_copilot": ("GITHUB_COPILOT_MODEL", "COPILOT_MODEL"),
         "groq": ("GROQ_MODEL",),
         "gemini": ("GEMINI_MODEL",),
         "anthropic": ("ANTHROPIC_MODEL",),
@@ -199,22 +205,61 @@ class ChatModel:
         if not envs:
             return ""
         ChatModel._load_env()
-        return get_secret(name, *envs)
+        hit = get_secret(name, *envs)
+        if hit:
+            return hit
+        return integrations.resolve_key(name)
 
     @staticmethod
     def _need_key(backend: str, api_key: str, label: str) -> str:
         """Resolved key or abort telling where to put it.
 
-        Empty key exits with the env var hint.
+        Empty key exits with env/login hints from discovery.
         ..
         """
         hit = ChatModel._resolve_key(backend, api_key)
         if hit:
             return hit
-        envs = ChatModel.KEY_ENVS.get(str(backend or "").lower(), ("API_KEY",))
+        name = str(backend or "").lower()
+        envs = ChatModel.KEY_ENVS.get(name, ("API_KEY",))
+        hint = integrations.login_hint(name)
+        extra = f" {hint}" if hint else ""
         raise SystemExit(
-            f"ABORT: no {label} API key. Set {envs[0]} in the environment."
+            f"ABORT: no {label} API key. Set {envs[0]} in the environment "
+            f"or save it in Settings.{extra}"
         )
+
+    @classmethod
+    def discover_status(cls) -> dict:
+        """Per-backend credential availability and source (no secret values).
+
+        ..
+        """
+        out: dict = {}
+        for name in cls.BACKENDS:
+            found = integrations.discover(name)
+            env_hit = any(os.environ.get(env, "").strip()
+                          for env in cls.KEY_ENVS.get(name, ()))
+            stored = has_secret(name)
+            source = str(found.get("source") or "")
+            if env_hit:
+                source = "environment"
+            elif stored and not source:
+                source = "keychain"
+            available = bool(env_hit or stored or found.get("available"))
+            if name == "openai_compat":
+                available = bool(
+                    env_hit or stored
+                    or os.environ.get("OPENAI_COMPAT_BASE_URL", "").strip()
+                )
+            out[name] = {
+                "available": available,
+                "source": source,
+                "login_hint": str(found.get("login_hint") or ""),
+                "oauth": bool(found.get("oauth")),
+                "login_url": str(found.get("login_url") or ""),
+            }
+        return out
 
     @classmethod
     def _opencode_session(cls) -> str:
@@ -261,6 +306,24 @@ class ChatModel:
                 base = url or os.environ.get("OPENCODE_BASE_URL", "").strip() or cls.OPENCODE_BASE_URL
                 headers = {"x-opencode-session": cls._opencode_session()}
                 return cls._openai_compat(want or cls.default_model("opencode"), key, base, headers)
+            case "github_copilot":
+                raw = cls._need_key("github_copilot", api_key, "GitHub Copilot")
+                try:
+                    tok = integrations.copilot_api_token(raw)
+                except Exception as exc:
+                    raise SystemExit(f"ABORT: GitHub Copilot login failed: {exc}")
+                headers = {
+                    "Editor-Version": "vscode/1.99.3",
+                    "Editor-Plugin-Version": "copilot-chat/0.26.7",
+                    "Copilot-Integration-Id": "vscode-chat",
+                    "Openai-Intent": "conversation-panel",
+                    "User-Agent": "GitHubCopilotChat/0.26.7",
+                }
+                base = url or os.environ.get(
+                    "GITHUB_COPILOT_BASE_URL", "").strip() or tok["base_url"] or cls.COPILOT_BASE_URL
+                return cls._openai_compat(
+                    want or cls.default_model("github_copilot"),
+                    tok["token"], base, headers)
             case "groq":
                 key = cls._need_key("groq", api_key, "Groq")
                 return ChatGroq(

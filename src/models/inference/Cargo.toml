@@ -1,0 +1,20 @@
+[package]
+name = "voicert-inference"
+version = "0.1.0"
+edition = "2021"
+description = "Local pure-Rust inference engine for VoiceRT offline models."
+
+[lib]
+name = "voicert_inference"
+path = "src/lib.rs"
+
+[[bin]]
+name = "voicert-infer"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.23"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }

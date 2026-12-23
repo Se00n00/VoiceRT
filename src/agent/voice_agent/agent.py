@@ -2,11 +2,11 @@
 
 Device placement:
 
-- LLM  Qwen3-0.6B fused Triton (``backend="qwen"``) or Bonsai 27B
-  llama.cpp sidecar (``backend="bonsai"``) for agentic work.
+- LLM  pure-Rust Qwen3-0.6B (``backend="qwen"``) or Bonsai 27B
+  (``backend="bonsai"``) on CPU/RAM via the Rust inference engine.
 - VAD  Silero ONNX (CPU, RTF ~0.01).
-- STT  Whisper-base pure-torch (GPU when CUDA is up, CPU fallback otherwise).
-- TTS  Kokoro-82M + torch post (GPU when CUDA is up, CPU fallback otherwise).
+- STT  pure-Rust Whisper-base on CPU/RAM.
+- TTS  pure-Rust Kokoro-82M on CPU/RAM.
 
 Pipeline: speech -> VAD spans -> STT text -> deep-agent turn (tools +
 JSON session memory) -> TTS. Text turns go through :meth:`run_text`

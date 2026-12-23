@@ -12,6 +12,9 @@ even though the bridge CORS policy is permissive.
 | GET | `/keys` | Per-provider stored flags |
 | POST | `/keys` | Store one provider key |
 | DELETE | `/keys/{provider}` | Remove one provider key |
+| POST | `/keys/login/{provider}/start` | Begin in-app OAuth device login |
+| GET | `/keys/login/{provider}` | Poll login state (never secrets) |
+| POST | `/keys/login/{provider}/cancel` | Cancel a pending login |
 ---
 
 ## Objects
@@ -108,6 +111,63 @@ RESPONSE
   "kind": "ok",
   "provider": "groq",
   "cleared": true
+}
+```
+----
+
+POST    /keys/login/{provider}/start
+Starts a device-code OAuth login (GitHub Copilot). Loopback-only; returns
+only the one-time user code and verification URL, never the device code or
+token.
+
+RESPONSE
+```json
+{
+  "kind": "ok",
+  "provider": "github_copilot",
+  "state": "pending",
+  "user_code": "ABCD-1234",
+  "verification_uri": "https://github.com/login/device",
+  "expires_in": 900,
+  "interval": 5,
+  "error": ""
+}
+```
+----
+
+GET    /keys/login/{provider}
+Reports pending/complete/expired/error state for the in-app login. The token
+is stored in the OS keychain on completion and never returned.
+
+RESPONSE
+```json
+{
+  "kind": "ok",
+  "provider": "github_copilot",
+  "state": "complete",
+  "user_code": "ABCD-1234",
+  "verification_uri": "https://github.com/login/device",
+  "expires_in": 0,
+  "interval": 5,
+  "error": ""
+}
+```
+----
+
+POST    /keys/login/{provider}/cancel
+Cancels a pending device login. Loopback-only.
+
+RESPONSE
+```json
+{
+  "kind": "ok",
+  "provider": "github_copilot",
+  "state": "cancelled",
+  "user_code": "ABCD-1234",
+  "verification_uri": "https://github.com/login/device",
+  "expires_in": 900,
+  "interval": 5,
+  "error": ""
 }
 ```
 ----

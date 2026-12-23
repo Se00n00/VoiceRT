@@ -14,10 +14,10 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-from fetch_python import PythonRuntime
+from fetch_python import TRIPLES, PythonRuntime, host_target
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_DEST = ROOT / "src" / "tauri" / "src-tauri" / "backend-dist"
+DEFAULT_DEST = ROOT / "src" / "frontend" / "src-tauri" / "backend-dist"
 REQUIREMENTS = Path(__file__).with_name("requirements-runtime.txt")
 SPACY_MODEL_URL = (
     "https://huggingface.co/spacy/en_core_web_sm/resolve/"
@@ -26,8 +26,8 @@ SPACY_MODEL_URL = (
 SPACY_MODEL_VERSION = "3.7.1"
 SPACY_MODEL_WHEEL = f"en_core_web_sm-{SPACY_MODEL_VERSION}-py3-none-any.whl"
 IGNORE = shutil.ignore_patterns(
-    "__pycache__", "*.pyc", "*.pyo", "tauri", "node_modules", "target")
-HOST_TARGET = "windows" if os.name == "nt" else "linux"
+    "__pycache__", "*.pyc", "*.pyo", "frontend", "node_modules", "target")
+HOST_TARGET = host_target()
 
 
 class BackendBundle:
@@ -56,7 +56,8 @@ class BackendBundle:
         if self.skip_python and self.skip_deps:
             return
         raise SystemExit(
-            f"target {self.target} must be built on a {self.target} host")
+            f"target {self.target} must be built on a {self.target} host "
+            f"(this host is {HOST_TARGET})")
 
     def interpreter(self) -> Path:
         """Resolve the bundled or supplied Python executable.
@@ -90,14 +91,19 @@ class BackendBundle:
             raise SystemExit("uv not found on PATH")
         site = self.dest / "site-packages"
         site.mkdir(parents=True, exist_ok=True)
+        index_args = []
+        if not self.target.startswith("macos"):
+            index_args = [
+                "--index-url", "https://download.pytorch.org/whl/cpu",
+                "--extra-index-url", "https://pypi.org/simple",
+                "--index-strategy", "unsafe-best-match",
+            ]
         cmd = [
             uv, "pip", "install",
             "--python", str(python),
             "--target", str(site),
             "--link-mode", "copy",
-            "--index-url", "https://download.pytorch.org/whl/cpu",
-            "--extra-index-url", "https://pypi.org/simple",
-            "--index-strategy", "unsafe-best-match",
+            *index_args,
             "-r", str(REQUIREMENTS),
         ]
         print("+", " ".join(cmd), flush=True)
@@ -146,6 +152,25 @@ class BackendBundle:
                 shutil.rmtree(target)
             shutil.copytree(source, target, ignore=IGNORE)
 
+    def bundle_inference(self) -> None:
+        """Build the pure-Rust inference binary and place it in the bundle.
+
+        ..
+        """
+        cargo = shutil.which("cargo")
+        if not cargo:
+            raise SystemExit("cargo not found on PATH (required for voicert-infer)")
+        crate = ROOT / "src" / "models" / "inference"
+        subprocess.run([cargo, "build", "--release"], cwd=crate, check=True)
+        exe = "voicert-infer.exe" if self.target == "windows" else "voicert-infer"
+        built = crate / "target" / "release" / exe
+        if not built.is_file():
+            raise SystemExit(f"Rust inference binary missing: {built}")
+        bin_dir = self.dest / "src" / "models" / "inference" / "bin"
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(built, bin_dir / exe)
+        print(f"inference binary: {bin_dir / exe}", flush=True)
+
     def version(self) -> str:
         """Describe the checked-out revision for the bundle stamp.
 
@@ -171,7 +196,7 @@ class BackendBundle:
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join([str(self.dest), str(site)])
         code = (
-            "import fastapi, uvicorn, torch, transformers, soundfile, spacy; "
+            "import fastapi, uvicorn, torch, transformers, soundfile, spacy, silero_vad; "
             "spacy.load('en_core_web_sm', enable=['tok2vec', 'tagger']); "
             "print('backend imports ok')"
         )
@@ -192,6 +217,7 @@ class BackendBundle:
         if python is not None and not self.skip_deps:
             self.install_deps(python)
         self.copy_code()
+        self.bundle_inference()
         (self.dest / "VERSION").write_text(self.version() + "\n",
                                            encoding="utf-8")
         if python is not None and self.verify_enabled:
@@ -209,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="build backend-dist")
     parser.add_argument("--target", default=HOST_TARGET,
-                        choices=("linux", "windows"))
+                        choices=tuple(sorted(TRIPLES)))
     parser.add_argument("--dest", default=str(DEFAULT_DEST))
     parser.add_argument("--python", default="")
     parser.add_argument("--force", action="store_true")

@@ -118,7 +118,7 @@ class TtsAudio(BaseModel):
 
 
 class TtsModel:
-    """Async facade over the proven Kokoro leg."""
+    """Async facade over the pure-Rust Kokoro leg."""
 
     def __init__(self, config: TtsConfig | None = None):
         self.config = config or TtsConfig()
@@ -254,29 +254,20 @@ class TtsModel:
 
     def _backend(self):
         if self._leg is None:
-            import torch
+            from src.models.rust_engine import RustKokoroLeg
 
-            # fused single-file model: src/models/kokoro.py (batched, VRAM-aware, fused tts kernels)
-            from src.models.kokoro import KokoroFused
-
-            device = self.config.device
-            if device.startswith("cuda") and not torch.cuda.is_available():
-                device = "cpu"
-            self._leg = KokoroFused(
+            self._leg = RustKokoroLeg(
                 lang_code=self.config.lang,
                 voice=self.config.voice,
-                device=device,
                 sample_rate=self.config.sample_rate,
-                enhance=False,
-                batch_size=4,
                 speed=self.config.speed,
             )
         return self._leg
 
     async def warm(self, voice: str | None = None) -> "TtsModel":
-        from src.models.runtime.guard import TTS_RAM_MB, TTS_VRAM_MB, preflight
+        from src.models.runtime.guard import TTS_RAM_MB, preflight
 
-        preflight("tts warm", vram_mb=TTS_VRAM_MB, ram_mb=TTS_RAM_MB)
+        preflight("tts warm", needs_gpu=False, ram_mb=TTS_RAM_MB)
         if voice:
             self.set_voice(voice)
 

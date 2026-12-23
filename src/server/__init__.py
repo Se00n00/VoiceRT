@@ -27,6 +27,9 @@ Endpoints (see ``src/server/routes/`` for the handlers):
 - ``GET /keys`` — per-provider stored flags (never values)
 - ``POST /keys`` {provider, key} — store one key in the OS keychain
 - ``DELETE /keys/{provider}`` — remove one key from the OS keychain
+- ``POST /keys/login/{provider}/start`` — begin in-app OAuth device login
+- ``GET /keys/login/{provider}`` — poll login state (never secrets)
+- ``POST /keys/login/{provider}/cancel`` — cancel a pending login
 - ``GET /models`` — local pack catalog with installed/download state
 - ``POST /models/download`` {id} — start one background pack download
 - ``POST /models/activate`` {id} — switch the LLM profile a pack backs

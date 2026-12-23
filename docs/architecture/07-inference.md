@@ -5,9 +5,10 @@ FCFS admission, continuous batching, prefix cache, chunked prefill,
 CUDA graphs, `QwenRunner`) is deleted, with it `benchmarks/engine_bench.py`,
 the `use_paged` / `llm_paged*` flags and the `paged_attention` kernel.
 
-Legs run fused kernels (`src/models/triton_kernels/`, torch fallback)
-or llama.cpp sidecars; batching is one-request-at-a-time. The last
-measured engine numbers stay in [README Benchmarks](../../README.md)
+Triton/torch inference legs and llama.cpp sidecars are retired; offline
+compute now runs in the pure-Rust `src/models/inference/` engine
+(`voicert-infer serve`), one request at a time over JSON-lines RPC. The last
+measured legacy numbers stay in [README Benchmarks](../../README.md)
 and [benchmarks.md](../benchmarks.md) for history. Numbering kept so
 the series index does not shift.
 

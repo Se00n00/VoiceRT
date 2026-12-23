@@ -43,7 +43,7 @@ voice-pipeline/
 │   └── mcp/                     # MCP config, client, servers
 ├── src/models/                  # VAD/STT/LLM/TTS + cloud providers + runtime
 ├── src/server/                  # FastAPI backend, :8004
-└── src/tauri/                   # Tauri + SolidJS desktop client
+└── src/frontend/                   # Tauri + SolidJS desktop client
 ```
 
 ## 1.2 `VoiceAgent`

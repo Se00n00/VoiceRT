@@ -55,38 +55,25 @@ class ModelSpec:
 CATALOG = (
     ModelSpec(
         "qwen3-0.6b", "small_llm", "Qwen3 0.6B", "Qwen/Qwen3-0.6B",
-        "Default fused chat/router leg; ~1.2 GB VRAM when warmed.",
+        "Default pure-Rust chat/router leg; runs locally on CPU/RAM.",
         1_190_000_000, _SAFETENSORS, {"profile": "qwen"},
     ),
     ModelSpec(
         "kokoro-82m", "tts", "Kokoro 82M", "hexgrad/Kokoro-82M",
-        "Speech synthesis weights plus the packaged voice styles.",
+        "Pure-Rust speech synthesis weights plus packaged voice styles.",
         330_000_000, ("*.json", "*.pth", "voices/*.pt"),
     ),
     ModelSpec(
         "whisper-base", "stt", "Whisper base", "openai/whisper-base",
-        "English speech recognition leg used by the cascade.",
+        "Pure-Rust English speech recognition leg used by the cascade.",
         150_000_000, _SAFETENSORS,
     ),
     ModelSpec(
         "bonsai-ptq1_0", "big_llm", "Bonsai 27B PTQ1_0",
         "prism-ml/Ternary-Bonsai-2-27B-gguf",
-        "Small ternary pack for 4 GB boxes; the worker brain.",
+        "27B ternary GGUF for local CPU/RAM inference; the worker brain.",
         5_930_000_000, ("*PTQ1_0*",),
         {"profile": "bonsai", "packing": "ptq1_0"},
-    ),
-    ModelSpec(
-        "bonsai-pq2_0", "big_llm", "Bonsai 27B PQ2_0",
-        "prism-ml/Ternary-Bonsai-2-27B-gguf",
-        "Faster-prefill ternary pack for T4-class cards.",
-        7_250_000_000, ("*PQ2_0*",),
-        {"profile": "bonsai", "packing": "pq2_0"},
-    ),
-    ModelSpec(
-        "bonsai-mmproj", "big_llm", "Bonsai vision tower",
-        "prism-ml/Ternary-Bonsai-2-27B-gguf",
-        "Optional HQQ 4-bit mmproj tower for image input.",
-        700_000_000, ("*mmproj*",),
     ),
 )
 

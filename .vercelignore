@@ -1,7 +1,10 @@
-# Deploy only the root product site (index.html + assets/ + vercel.json).
+# Deploy only the root Next.js product site (app/, components/, lib/, public/).
 .git
 .github
+.vercel
 .venv
+.next
+node_modules
 .pytest_cache
 __pycache__
 benchmarks
@@ -9,11 +12,12 @@ docs
 engine
 eval
 packaging
+sessions
+memory
 src
 tests
 third_party
-.env
-.env.example
+.env*
 *.md
 *.py
 *.toml

@@ -15,7 +15,9 @@ curl http://localhost:8004/metrics
 # talk: POST http://localhost:8004/talk/offer  (see docs/APIReferences/Talk.md)
 ```
 
-`PYTHONPATH=.` is required — kernels live at `src.models.triton_kernels`.
+`PYTHONPATH=.` is required. Offline inference is a pure-Rust crate at
+`src/models/inference/`; build it with
+`cd src/models/inference && cargo build --release --offline`.
 
 The charts below are the summaries; the project [Index](../README.md#index-of-detailed-docs) lists every part.
 
@@ -23,39 +25,37 @@ Docs: [`architecture/`][arch-index] · [`capacity.md`](capacity.md) · [`benchma
 
 [arch-index]: architecture/README.md
 
-## Architecture — VoiceAgent + Inference Engine + Kernels
+## Architecture — VoiceAgent + Pure-Rust Offline Engine
 
 ```
                     ┌─────────────────────────────────────────┐
                     │              VoiceAgent                 │
-  mic/wav ──► VAD ──┤  Silero ONNX (CPU, RTF 0.01)            │
+  mic/wav ──► VAD ──┤  Silero ONNX (CPU, unchanged)           │
               │     │       │                                 │
               │     │       ▼                                 │
-              │     │  STT  Whisper-base ─┐                   │
-              │     │  fused decoder x6   │ fused Triton      │
-              │     │  batched B=1..8     │ + torch fallback  │
-              │     │       │             │ parity-tested     │
-              │     │       ▼             │                   │
-                      │     │  front LLM Qwen3-0.6B ─┐ yes/no:   │
-                      │     │  is this worker work?  │ escalate? │
-                      │     │       │                 │ (no tool) │
-                      │     │       ▼ (escalated)    │           │
-                     │     │  worker LLM Bonsai 27B ─┤           │
-                     │     │       │ streaming tokens      │
-                     │     │  sentence splitter (overlap)          │
+              │     │  STT  Whisper-base (pure Rust, CPU)     │
               │     │       │                                 │
-              │     │  TTS  Kokoro-82M ─┐                   │
-              │     │  batched post     │ fused in1d_silu / │
-              │     │  filter           │ conv1d_silu       │
-              │     │       │           │ + resample       │
-              └─────┘       ▼           └───────────────────┘
+              │     │       ▼                                 │
+                      │     │  LLM  Qwen3-0.6B / Bonsai 27B   │
+                      │     │  (pure Rust CPU/RAM, or cloud)   │
+                      │     │       │                         │
+              │     │       ▼                                 │
+              │     │  TTS  Kokoro-82M (pure Rust, CPU)       │
+              └─────┘       │
                          wav out (24kHz)
 ```
 
-**How a kernel is built (same for Qwen/Whisper/Kokoro):**
-`src/models/triton_kernels/qwen_fused.py` — *one file* = all fused kernels + `@triton.testing.perf_report` bench + torch exact fallback. `src/models/pytorch/qwen.py` is the PyTorch reference. `src/models/qwen.py:QwenFused` loops it `28×` with `KVCacheBatched` and `check_budget`. Same pattern for `whisper_fused` (6×) and `tts_fused`. Facades `src/models/stt.py:SttModel` / `src/models/tts.py:TtsModel` are mandatory fused (no legacy `engines/*` fallback).
+Offline compute lives only in `src/models/inference/` (`qwen`, `whisper`,
+`kokoro`, `bonsai`). Python facades talk to one persistent
+`voicert-infer serve` subprocess over JSON-lines RPC
+(`src/models/rust_engine.py`). Weights are fetched keylessly from HuggingFace
+via `src/models/catalog.py`; cloud profiles live in `src/models/provider.py`
+with local login discovery (`src/models/integrations.py`), in-app GitHub
+device-code OAuth (`src/models/oauth.py`), and BYOK.
 
-Verbose specs → docs: capacity model, queue, Triton details, API and config.
+Verbose specs → docs: [05-models.md](architecture/05-models.md),
+[07-inference.md](architecture/07-inference.md), capacity model, queue, API
+and config.
 
 ### Project structure
 
@@ -96,33 +96,17 @@ voice-pipeline/
 │   │       ├── PlanningTools.py  # planner tools
 │   │       └── ShellUse.py  # shell tool
 │   ├── models/
-│   │   ├── llm.py           # LlmModel: Qwen + bonsai
-│   │   ├── bonsai.py        # BonsaiLlamaCpp + ChatModel
-│   │   ├── vad.py           # VadModel: Silero
-│   │   ├── stt.py           # SttModel: Whisper
-│   │   ├── tts.py           # TtsModel: Kokoro + voices
-│   │   ├── provider.py      # ChatModel: providers
+│   │   ├── llm.py           # LlmModel: Qwen + Bonsai Rust legs
+│   │   ├── rust_engine.py   # voicert-infer sidecar client + leg facades
+│   │   ├── inference/       # pure-Rust crate: qwen, whisper, kokoro, bonsai
+│   │   ├── catalog.py       # HF model packs + download jobs
+│   │   ├── download.py      # CLI weight fetcher
+│   │   ├── provider.py      # ChatModel: cloud providers + BYOK
+│   │   ├── integrations.py  # local login discovery (OpenCode/Copilot)
+│   │   ├── vad.py           # VadModel: Silero ONNX
+│   │   ├── stt.py           # SttModel: Whisper (Rust)
+│   │   ├── tts.py           # TtsModel: Kokoro (Rust) + voices
 │   │   ├── chat_model.py    # LocalChatModel: LC face
-│   │   ├── qwen.py          # QwenFused weights
-│   │   ├── whisper.py       # WhisperFused weights
-│   │   ├── kokoro.py        # KokoroFused weights
-│   │   ├── download.py      # weight fetcher
-│   │   ├── engines/
-│   │   │   ├── qwen.py      # legacy Qwen engine
-│   │   │   ├── whisper.py   # legacy Whisper engine
-│   │   │   └── tts.py       # legacy TTS engine
-│   │   ├── pytorch/
-│   │   │   ├── qwen.py      # torch reference
-│   │   │   ├── whisper.py   # torch reference
-│   │   │   └── tts.py       # torch reference
-│   │   ├── triton_kernels/
-│   │   │   ├── qwen_fused.py   # fused Qwen kernels
-│   │   │   ├── qwen.py      # kernel pieces
-│   │   │   ├── attention.py # attention kernels
-│   │   │   ├── rmsnorm.py   # norm kernels
-│   │   │   ├── rope.py      # rotary kernels
-│   │   │   ├── activation.py   # activation kernels
-│   │   │   └── utils.py     # kernel utils
 │   │   └── runtime/
 │   │       ├── guard.py     # preflight gates
 │   │       ├── capacity.py  # capacity planner
@@ -154,7 +138,7 @@ voice-pipeline/
 │   │   └── title.py         # title prompts
 │   ├── sandbox/
 │   │   └── docker.py        # container sandbox
-│   └── tauri/
+│   └── frontend/
 │       ├── package.json     # desktop app manifest
 │       ├── vite.config.ts   # web build config
 │       ├── tsconfig.json    # typecheck config
@@ -281,11 +265,11 @@ Models in this project:
 
 ```
 # VAD Model : Silero VAD — src/models/vad.py : VadModel
-# STT Model : Whisper — src/models/stt.py : SttModel
-# LLM Model : Qwen3-0.6B — src/models/llm.py : LlmModel
-# Worker Model : Bonsai 2 27B — src/models/bonsai.py : BonsaiLlamaCpp
-# TTS Model : Kokoro TTS — src/models/tts.py : TtsModel
-# Provider Models : Groq / Gemini / Anthropic / OpenAI / OpenRouter / DeepSeek / OpenAI-compat — src/models/provider.py : ChatModel
+# STT Model : Whisper — src/models/stt.py : SttModel (Rust Whisper leg)
+# LLM Model : Qwen3-0.6B — src/models/llm.py : LlmModel (Rust Qwen leg)
+# Worker Model : Bonsai 2 27B — src/models/llm.py : LlmModel(backend="bonsai") (Rust GGUF leg)
+# TTS Model : Kokoro TTS — src/models/tts.py : TtsModel (Rust Kokoro leg)
+# Provider Models : OpenCode / GitHub Copilot / Groq / Gemini / Anthropic / OpenAI / OpenRouter / DeepSeek / OpenAI-compat — src/models/provider.py : ChatModel
 # Chat Model : LangChain face over LlmModel — src/models/chat_model.py : LocalChatModel
 ```
 
@@ -447,7 +431,7 @@ truncates mid-thought). Per-backend rows (`src/agent/budget.py:BUDGETS`):
 
 ```
 backend    ctx    think cap   floor   history ≈
-bonsai     16K    128         512     ~9K
+bonsai     2K     128         512     ~1.4K
 qwen       8K     256         256     ~4K
 ```
 
@@ -455,7 +439,11 @@ qwen       8K     256         256     ~4K
 episodic (`~/.local/share/voicert/memory/episodic.db`), L3 facts (`.../memory/facts.md`) distill
 from packed context — see PLAN.md (local-only).
 
-## Benchmarks — RTX 3050 Laptop 4GB (torch 2.5.1+cu124, driver 615.71)
+## Benchmarks — RTX 3050 Laptop 4GB (historical, pre-Rust engine)
+
+These numbers are kept for history from the torch/Triton/llama.cpp era;
+offline inference now runs in the pure-Rust `src/models/inference/` engine
+on CPU/RAM (see `docs/ARCHITECTURE.md` for current smoke timings).
 
 Legs, turns and routing re-measured 2026-10-02 (means over n=4 steady-state
 turns unless noted; first-call warmup excluded). Rows marked historical
@@ -719,13 +707,13 @@ More: [`architecture/06-processes.md`](architecture/06-processes.md) startup + t
 
 ## 🚧 Desktop app — work in progress
 
-I'm building an opencode-style **voice agent** on top of this pipeline: a split UI — conversation + input on the left, live USER/AGENT audio visualizer on the right — with the same single Qwen model chatting or running shell commands (`v` voice turn, `y`/`n` confirm gate, `/` commands, per-session LangChain memory). The frontend is the **Tauri + SolidJS app in `src/tauri/`**, backed by `src.server` (`:8004`). Not done yet: visual polish and edge cases are still being worked on.
+I'm building an opencode-style **voice agent** on top of this pipeline: a split UI — conversation + input on the left, live USER/AGENT audio visualizer on the right — with the same single Qwen model chatting or running shell commands (`v` voice turn, `y`/`n` confirm gate, `/` commands, per-session LangChain memory). The frontend is the **Tauri + SolidJS app in `src/frontend/`**, backed by `src.server` (`:8004`). Not done yet: visual polish and edge cases are still being worked on.
 
 See it live (backend in one shell, Tauri client in another):
 
 ```bash
 PYTHONPATH=. uv run python -m src.server      # :8004
-cd src/tauri && npm install && npm run dev    # in another shell
+cd src/frontend && npm install && npm run dev    # in another shell
 ```
 
 First boot warms legs (~1-2 min). Headphones (or speakers down) avoid the mic re-ingesting replies; without them the app still works — it pauses listening while speaking and discards its own echo. Point the client at a different backend with `VITE_VOICE_BRIDGE=http://127.0.0.1:8004`.

@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"VoiceRT is a localhost client: window controls plus opening feedback links.","local":true,"windows":["main"],"permissions":["core:window:allow-show","core:window:allow-close","core:window:allow-minimize","core:window:allow-toggle-maximize","core:window:allow-is-fullscreen","core:window:allow-set-fullscreen","opener:default"]}}

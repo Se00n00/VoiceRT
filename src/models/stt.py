@@ -27,7 +27,7 @@ class SttResult(BaseModel):
 
 
 class SttModel:
-    """Async facade over the proven Whisper leg."""
+    """Async facade over the pure-Rust Whisper leg."""
 
     def __init__(self, config: SttConfig | None = None):
         self.config = config or SttConfig()
@@ -36,62 +36,37 @@ class SttModel:
 
     def _backend(self):
         if self._leg is None:
-            import torch
+            from src.models.rust_engine import RustWhisperLeg
 
-            # fused single-file model: src/models/whisper.py (1 fused layer x6, batched, fused kernels)
-            from src.models.whisper import WhisperFused
-
-            device = self.config.device
-            if device.startswith("cuda") and not torch.cuda.is_available():
-                device = "cpu"
-            self._leg = WhisperFused(
-                device=device,
-                model=self.config.model,
-                batch_size=1,
-            )
+            self._leg = RustWhisperLeg(model=self.config.model)
         return self._leg
 
     def _processor(self):
-        if self._proc is None:
-            from transformers import AutoProcessor
-
-            self._proc = AutoProcessor.from_pretrained(self.config.model)
-        return self._proc
+        return None
 
     async def warm(self) -> "SttModel":
-        from src.models.runtime.guard import STT_RAM_MB, STT_VRAM_MB, preflight
+        from src.models.runtime.guard import STT_RAM_MB, preflight
 
-        preflight("stt warm", vram_mb=STT_VRAM_MB, ram_mb=STT_RAM_MB)
+        preflight("stt warm", needs_gpu=False, ram_mb=STT_RAM_MB)
         await asyncio.to_thread(self._backend)
-        await asyncio.to_thread(self._processor)
         return self
 
     async def transcribe(self, audio, sr: int = 16000) -> SttResult:
         """Waveform -> text. Raises on empty audio or missing weights."""
-        import torch
+        import time as _time
 
         leg = self._backend()
-        proc = self._processor()
         wav = np.asarray(audio, dtype=np.float32).ravel()
         if wav.size == 0:
             raise ValueError("empty audio")
         dur_s = len(wav) / float(sr)
-        max_tokens = self.config.max_tokens
-
-        def _run():
-            # WhisperFused batched path — wav in, ids out (fused kernels, mandatory)
-            with torch.no_grad():
-                r = leg.transcribe([wav], sr=int(sr), max_tokens=max_tokens)
-            # r["ids"] is List[List[int]] batched; take first
-            ids = r["ids"][0] if isinstance(r["ids"], list) and r["ids"] and isinstance(r["ids"][0], list) else r["ids"]
-            text = proc.batch_decode([ids], skip_special_tokens=True)[0]
-            return r, text
-
-        r, text = await asyncio.to_thread(_run)
-        wall = float(r.get("total", 0.0))
+        t0 = _time.perf_counter()
+        text = await asyncio.to_thread(
+            leg.transcribe, wav, int(sr), int(self.config.max_tokens))
+        wall = max(_time.perf_counter() - t0, 1e-9)
         return SttResult(
             text=str(text),
             rtf=wall / max(dur_s, 1e-9),
-            ttfs=float(r.get("ttfs", 0.0)),
+            ttfs=wall,
             dur_s=float(dur_s),
         )

@@ -5,7 +5,7 @@ Identity, the conversation window, and what survives a restart.
 ## 4.1 Identity
 
 The desktop client mints ids as `ses_` + 10 hex characters
-(`newSessionId`, `src/tauri/src/app.tsx:15`). The Python side accepts
+(`newSessionId`, `src/frontend/src/app.tsx:15`). The Python side accepts
 anything matching `_safe_sid` (`src/agent/memory.py:258`):
 `[A-Za-z0-9][A-Za-z0-9_.-]{0,63}`. Anything else is hashed to
 `sid-<sha256>` so a sid is always filesystem-safe.
@@ -65,7 +65,7 @@ request and calls `JsonSessionMemory.remember_turn` once in `after_agent`.
 
 ## 4.5 Client persistence
 
-The Tauri client (`src/tauri/src/app.tsx`) stores:
+The Tauri client (`src/frontend/src/app.tsx`) stores:
 
 - `localStorage["voicert.recents"]` — up to 20 ids + names, plus a pinned
   offline sample session.

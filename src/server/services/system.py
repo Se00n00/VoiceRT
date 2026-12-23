@@ -275,18 +275,58 @@ def health() -> dict:
     return {"ok": True, "uptime_s": time.time() - _t_boot, **_health_payload()}
 
 
-def model_info() -> dict:
-    """Current model name plus every configured profile.
+_OFFLINE_PACKS = {"qwen": "qwen3-0.6b", "bonsai": "bonsai-ptq1_0"}
+
+
+def _installed(profile_name: str) -> bool:
+    """Whether the offline weight pack backing one profile is cached.
 
     ..
     """
+    pack_id = _OFFLINE_PACKS.get(str(profile_name or ""))
+    if not pack_id:
+        return False
+    from src.models.catalog import catalog
+
+    try:
+        return bool(catalog.installed(pack_id))
+    except Exception:
+        return False
+
+
+def model_info() -> dict:
+    """Current model plus every profile with availability metadata.
+
+    Offline entries carry installed/download state; cloud entries carry
+    credential source and login hints so the bottom panel can mark them.
+    ..
+    """
     cur = _current_model.get("name")
+    from src.models.provider import ChatModel
+
+    discovered = ChatModel.discover_status()
     avail = []
-    for key, p in visible_profiles().items():
-        avail.append({"name": key, "label": p["label"], "backend": p["backend"],
-                      "model": str(p.get("model", "") or ""),
-                      "desc": p["desc"], "ready": bool(p.get("ready")),
-                      "current": key == cur})
+    for key, p in MODEL_PROFILES.items():
+        backend = str(p.get("backend", "") or "")
+        offline = backend in ("qwen", "bonsai")
+        info = discovered.get(backend, {})
+        avail.append({
+            "name": key,
+            "label": p["label"],
+            "backend": backend,
+            "model": str(p.get("model", "") or ""),
+            "desc": p["desc"],
+            "ready": bool(p.get("ready")),
+            "available": bool(state.profile_available(key)),
+            "offline": offline,
+            "installed": _installed(key) if offline else False,
+            "key_ready": bool(info.get("available")) if not offline else True,
+            "source": str(info.get("source") or ""),
+            "login_hint": str(info.get("login_hint") or ""),
+            "oauth": bool(info.get("oauth")),
+            "login_url": str(info.get("login_url") or ""),
+            "current": key == cur,
+        })
     return {"current": cur, "available": avail}
 
 

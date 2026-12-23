@@ -2,6 +2,12 @@ name: release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: "Existing release tag to publish to (e.g. v0.0.1); empty builds artifacts only"
+        required: false
+        default: ""
+        type: string
   push:
     tags: ["v*"]
 
@@ -13,12 +19,19 @@ jobs:
         include:
           - os: ubuntu-22.04
             target: linux
-            bundles: deb
-            artifact: "src/tauri/src-tauri/target/release/bundle/deb/*.deb"
+            bundles: appimage,deb,rpm
+            artifact: |
+              src/frontend/src-tauri/target/release/bundle/appimage/*.AppImage
+              src/frontend/src-tauri/target/release/bundle/deb/*.deb
+              src/frontend/src-tauri/target/release/bundle/rpm/*.rpm
           - os: windows-latest
             target: windows
             bundles: nsis
-            artifact: "src/tauri/src-tauri/target/release/bundle/nsis/*.exe"
+            artifact: "src/frontend/src-tauri/target/release/bundle/nsis/*.exe"
+          - os: macos-15
+            target: macos-arm64
+            bundles: dmg
+            artifact: "src/frontend/src-tauri/target/release/bundle/dmg/*.dmg"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -27,13 +40,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: src/tauri/package-lock.json
+          cache-dependency-path: src/frontend/package-lock.json
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/tauri/src-tauri -> target
+          workspaces: src/frontend/src-tauri -> target
 
       - name: Linux webkit deps
         if: runner.os == 'Linux'
@@ -51,26 +64,107 @@ jobs:
       - name: Build bundled backend
         run: python packaging/build_backend.py --target ${{ matrix.target }} --clean
 
+      - name: Expose bundled libs to linuxdeploy
+        if: matrix.target == 'linux'
+        run: |
+          libs=$(find src/frontend/src-tauri/backend-dist -name '*.so*' -printf '%h\n' | sort -u | paste -sd:)
+          echo "LD_LIBRARY_PATH=$libs" >> "$GITHUB_ENV"
+
       - name: Install frontend deps
-        working-directory: src/tauri
+        working-directory: src/frontend
         run: npm ci
 
       - name: Build installer
-        working-directory: src/tauri
+        working-directory: src/frontend
         run: npm run tauri:build -- --bundles ${{ matrix.bundles }}
+
+      - name: Collect artifacts
+        shell: bash
+        env:
+          ARTIFACTS: ${{ matrix.artifact }}
+        run: |
+          mkdir -p dist
+          while IFS= read -r pattern; do
+            [ -n "$pattern" ] && cp $pattern dist/
+          done <<< "$ARTIFACTS"
+          ls -lh dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: VoiceRT-${{ matrix.target }}
-          path: ${{ matrix.artifact }}
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/frontend/src-tauri -> target
+
+      - name: Install XcodeGen and CocoaPods
+        run: brew install xcodegen cocoapods
+
+      - name: Install frontend deps
+        working-directory: src/frontend
+        run: npm ci
+
+      - name: Generate iOS project
+        working-directory: src/frontend
+        run: npm run ios:init
+
+      - name: Add microphone and camera usage descriptions
+        working-directory: src/frontend
+        run: |
+          plist=$(find src-tauri/gen/apple -maxdepth 2 -name Info.plist | head -n 1)
+          test -n "$plist"
+          set_plist() {
+            /usr/libexec/PlistBuddy -c "Set :$1 $2" "$plist" 2>/dev/null \
+              || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$plist"
+          }
+          set_plist NSMicrophoneUsageDescription "VoiceRT records your voice for dictation and calls."
+          set_plist NSCameraUsageDescription "VoiceRT scans pairing QR codes with the camera."
+
+      - name: Build unsigned IPA
+        working-directory: src/frontend
+        run: npm run ios:build -- --no-sign
+
+      - name: Collect unsigned IPA
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import json; print(json.load(open('src/frontend/src-tauri/tauri.conf.json'))['version'])")
+          mkdir -p dist
+          ipa=$(find src/frontend/src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          test -n "$ipa"
+          cp "$ipa" "dist/VoiceRT_${version}_unsigned.ipa"
+          ls -lh "dist/VoiceRT_${version}_unsigned.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceRT-ios
+          path: dist/*.ipa
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_tag != ''
+    needs: [build, ios]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+    env:
+      TAG: ${{ inputs.publish_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -82,8 +176,12 @@ jobs:
       - name: Build release body from changelog
         run: |
           set -euo pipefail
+          if [[ "$TAG" != v* ]]; then
+            echo "release tag must look like vX.Y.Z, got $TAG" >&2
+            exit 1
+          fi
           version=$(grep -m1 -oP '^### v\K[0-9]+\.[0-9]+\.[0-9]+' docs/CHANGELOG.md)
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${TAG#v}"
           if [ "$version" != "$tag" ]; then
             echo "docs/CHANGELOG.md top version $version does not match tag $tag" >&2
             exit 1
@@ -95,14 +193,18 @@ jobs:
           ' docs/CHANGELOG.md > release-body.md
           {
             echo ""
-            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${GITHUB_REF_NAME}"
+            echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/commits/${TAG}"
           } >> release-body.md
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: VoiceRT ${{ github.ref_name }}
+          tag_name: ${{ env.TAG }}
+          name: VoiceRT ${{ env.TAG }}
           body_path: release-body.md
           files: |
+            dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
+            dist/*.dmg
             dist/*.exe
+            dist/*.ipa

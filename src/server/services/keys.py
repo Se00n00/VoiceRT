@@ -12,6 +12,7 @@ from src.agent.keystore import (
     store_available,
     store_name,
 )
+from src.models import oauth
 
 
 def loopback_denied(host: str) -> dict | None:
@@ -27,20 +28,19 @@ def loopback_denied(host: str) -> dict | None:
 
 
 def status() -> dict:
-    """Per-provider stored flags plus store availability.
+    """Per-provider availability plus discovery source metadata.
 
+    Booleans in ``providers`` mean a usable credential is present from
+    env, keychain or an existing local login; secret values are never
+    returned. ``discovered`` carries source and login hint per backend.
     ..
     """
-    try:
-        from src.models.provider import ChatModel
+    from src.models.provider import ChatModel
 
-        providers = {b: has_secret(b) for b in ChatModel.BACKENDS}
-    except Exception:
-        from src.models.provider import ChatModel
-
-        providers = {b: False for b in ChatModel.BACKENDS}
-    return {"providers": providers, "store": store_name(),
-            "available": store_available()}
+    discovered = ChatModel.discover_status()
+    providers = {b: bool(discovered[b]["available"]) for b in ChatModel.BACKENDS}
+    return {"providers": providers, "discovered": discovered,
+            "store": store_name(), "available": store_available()}
 
 
 def store(payload: dict) -> dict:
@@ -80,3 +80,34 @@ def delete(provider: str) -> dict:
                            f"available: {list(ChatModel.BACKENDS)}"}
     return {"kind": "ok", "provider": name,
             "cleared": delete_secret(name)}
+
+
+def login_start(provider: str) -> dict:
+    """Start or reuse an in-app OAuth login for one cloud provider.
+
+    ..
+    """
+    name = str(provider or "").strip().lower()
+    from src.models.provider import ChatModel
+
+    if name not in ChatModel.BACKENDS:
+        return {"kind": "error",
+                "message": f"unknown provider {name!r}; "
+                           f"available: {list(ChatModel.BACKENDS)}"}
+    return oauth.login.start(name)
+
+
+def login_status(provider: str) -> dict:
+    """Current in-app OAuth login state for one provider, never secrets.
+
+    ..
+    """
+    return oauth.login.status(str(provider or "").strip().lower())
+
+
+def login_cancel(provider: str) -> dict:
+    """Cancel a pending in-app OAuth login for one provider.
+
+    ..
+    """
+    return oauth.login.cancel(str(provider or "").strip().lower())

@@ -109,14 +109,13 @@
     |   ┌──────────────────────────┐               .
     │   |   SwiGLU MLP 64×         │                \_ [ternary {-1,0,+1} g128 + FP16 scales + Hadamard rotation]
     │   └──────────────────────────┘               .
-    |──[RMS-NORM]───┘                               \_ [PTQ1_0 5.93GB (1.76bpw) | PQ2_0 7.25GB (2.16bpw)]
+    |──[RMS-NORM]───┘                               \_ [PTQ1_0 5.93GB (1.76bpw) — only packing supported]
     + ──────────┐                                  .
-    │   ┌───────────────────────────┐               \_ [16384 Context (native 262K, no RoPE hacks)]
+    │   ┌───────────────────────────┐               \_ [2048 Context cap in pure-Rust engine]
     │   | HYBRID ATTN ~75% linear   │              .
-    │   |           ~25% full (16×)  │               \_ [KV q4_0 ~lossless | 16K KV ≈ 800MB est — M4 measures]
+    │   |           ~25% full (16×)  │               \_ [CPU/RAM KV cache inside voicert-infer]
     └──[RMS-NORM]───┘                              .
-    │                                               \_ [mmproj HQQ 0.63GB | native tool_calls | thinking_budget]
- [INPUT]  (llama-server Prism fork prism-b10658+, -ngl auto: partial 4GB / full T4+)
-          backend="bonsai" (Gemma fallback until M4 baselines flip default)
+    │                                               \_ [text-only | GGUF read directly in Rust]
+ [INPUT]  (src/models/inference/src/bonsai.rs, loaded via `backend="bonsai"`)
 
 ````

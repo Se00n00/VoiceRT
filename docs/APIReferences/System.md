@@ -154,7 +154,11 @@ RESPONSE
       "label": "qwen3-0.6B",
       "backend": "qwen",
       "model": "Qwen/Qwen3-0.6B",
-      "desc": "0.6B fused on CUDA",
+      "desc": "Default pure-Rust chat/router leg; runs locally on CPU/RAM.",
+      "offline": true,
+      "installed": true,
+      "available": true,
+      "key_ready": true,
       "ready": true,
       "current": true
     }

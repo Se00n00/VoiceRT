@@ -7,8 +7,6 @@ here so every route module imports the same objects.
 import asyncio
 import base64
 import os
-import shutil
-import sys
 import threading
 import time
 
@@ -132,7 +130,7 @@ MODEL_PROFILES = {
         "label": "qwen3-0.6B",
         "model": "Qwen/Qwen3-0.6B",
         "backend": "qwen",
-        "desc": "0.6B fused on CUDA — DEFAULT local leg, chat/routing only",
+        "desc": "0.6B pure-Rust CPU leg — default local chat/router",
         "ready": True,
     },
     "bonsai": {
@@ -140,7 +138,7 @@ MODEL_PROFILES = {
         "label": "bonsai-2-27b-ptq1_0",
         "model": "prism-ml/Ternary-Bonsai-2-27B",
         "backend": "bonsai",
-        "desc": "27B ternary sidecar via Prism-fork llama-server (ngl auto, 16K ctx)",
+        "desc": "27B ternary pure-Rust CPU leg (PTQ1_0 GGUF)",
         "ready": True,
     },
     "opencode": {
@@ -148,7 +146,23 @@ MODEL_PROFILES = {
         "label": "subq-savant-1.4-free",
         "model": "subq-savant-1.4-free",
         "backend": "opencode",
-        "desc": "OpenCode API via LangChain (needs OPENCODE_API_KEY)",
+        "desc": "OpenCode API via LangChain (auto-reads OpenCode login or key)",
+        "ready": True,
+    },
+    "github_copilot": {
+        "name": "github_copilot",
+        "label": "github-copilot",
+        "model": "gpt-4o-mini",
+        "backend": "github_copilot",
+        "desc": "GitHub Copilot via OAuth/API token (auto-detected login or BYOK)",
+        "ready": True,
+    },
+    "gemini": {
+        "name": "gemini",
+        "label": "gemini-3.5-flash",
+        "model": "gemini-3.5-flash",
+        "backend": "gemini",
+        "desc": "Google Gemini via LangChain (needs GEMINI_API_KEY)",
         "ready": True,
     },
     "groq": {
@@ -212,27 +226,27 @@ def _flag(name: str, default: str = "1") -> bool:
 
 
 def qwen_available() -> bool:
-    """Whether the local fused Qwen leg can run in this build.
+    """Whether the local Rust Qwen leg can run in this build.
 
     ..
     """
     if not _flag("VOICERT_LOCAL_LLM"):
         return False
-    return sys.platform != "win32"
+    from src.models.rust_engine import rust_engine_available
+
+    return rust_engine_available()
 
 
 def bonsai_available() -> bool:
-    """Whether the Prism llama-server sidecar is present and enabled.
+    """Whether the local Rust Bonsai leg can run in this build.
 
     ..
     """
     if not _flag("VOICERT_ENABLE_BONSAI"):
         return False
-    exe = "llama-server.exe" if sys.platform == "win32" else "llama-server"
-    root = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))
-    local = os.path.join(root, "third_party", "llama.cpp", "build", "bin", exe)
-    return os.path.isfile(local) or shutil.which(exe) is not None
+    from src.models.rust_engine import rust_engine_available
+
+    return rust_engine_available()
 
 
 def profile_available(name: str) -> bool:
@@ -380,9 +394,9 @@ async def _maybe_title(agent, sid, text, ws) -> None:
     """Name the session from its opening utterance, once. Never raises.
 
     Fired as a background task *after* the first turn finishes rather than
-    concurrently with it (opencode forks this at step 1): the front leg is
-    fused on the same CUDA device as the worker here, so a concurrent call
-    queues behind the real turn and taxes the user's slowest one.
+    concurrently with it (opencode forks this at step 1): offline legs share
+    one persistent Rust engine process, so a concurrent call queues behind
+    the real turn and taxes the user's slowest one.
 
     Everything about this is best-effort — a name is decoration on an exit
     card, and the client falls back to an offline name when it never arrives.

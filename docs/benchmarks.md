@@ -1,4 +1,8 @@
-# Benchmarks — RTX 3050 Laptop 4GB (torch 2.5.1+cu124, driver 615.71)
+# Benchmarks — RTX 3050 Laptop 4GB (historical, pre-Rust engine)
+
+These numbers are kept for history from the torch/Triton/llama.cpp era;
+offline inference now runs in the pure-Rust `src/models/inference/` engine
+on CPU/RAM (see `docs/ARCHITECTURE.md` for current smoke timings).
 
 Legs, turns and routing re-measured 2026-10-02 (means over n=4 steady-state
 turns unless noted; first-call warmup excluded). Rows marked historical

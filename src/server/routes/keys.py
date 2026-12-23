@@ -39,3 +39,36 @@ def key_delete(provider: str, request: Request) -> dict:
     if denied is not None:
         return denied
     return service.delete(provider)
+
+
+@router.post("/keys/login/{provider}/start")
+def key_login_start(provider: str, request: Request) -> dict:
+    """Begin an in-app OAuth device login for one provider."""
+    host = request.client.host if request.client else ""
+    denied = service.loopback_denied(host)
+    if denied is not None:
+        return denied
+    return service.login_start(provider)
+
+
+@router.get("/keys/login/{provider}")
+def key_login_status(provider: str, request: Request) -> dict:
+    """Poll in-app OAuth login state without returning secrets."""
+    host = request.client.host if request.client else ""
+    denied = service.loopback_denied(host)
+    if denied is not None:
+        return denied
+    out = service.login_status(provider)
+    if out.get("state") == "complete":
+        state.retry_warm()
+    return out
+
+
+@router.post("/keys/login/{provider}/cancel")
+def key_login_cancel(provider: str, request: Request) -> dict:
+    """Cancel a pending in-app OAuth login."""
+    host = request.client.host if request.client else ""
+    denied = service.loopback_denied(host)
+    if denied is not None:
+        return denied
+    return service.login_cancel(provider)

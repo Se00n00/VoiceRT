@@ -81,7 +81,7 @@ First public release of VoiceRT: a real-time, local-first voice agent and deskto
 
 - **OS keychain secrets (`src/agent/keystore.py`).** Resolves keys in order `explicit arg -> env -> OS keychain ("VoiceRT" via Keychain / Credential Manager / Secret Service) -> legacy .env` (with a one-time `.env` warning), restricts `/keys` writes to loopback (`127.0.0.1`, `::1`), never echoes secret values, and triggers `state.retry_warm()` automatically when a new key is saved.
 
-- **Tauri 2 + SolidJS desktop application (`src/tauri/`).** Single-instance Tauri 2 shell (`tauri-plugin-single-instance`, `1280x860` fullscreen default, CSP locked to `127.0.0.1:8004`) that spawns `backend-dist` automatically in release builds (`HF_HOME` -> `<app_data>/models`, `VOICE_WORKDIR` -> `<app_data>/workspace`, logs -> `<app_data>/logs/backend.log`) and cleans it up on exit.
+- **Tauri 2 + SolidJS desktop application (`src/frontend/`).** Single-instance Tauri 2 shell (`tauri-plugin-single-instance`, `1280x860` fullscreen default, CSP locked to `127.0.0.1:8004`) that spawns `backend-dist` automatically in release builds (`HF_HOME` -> `<app_data>/models`, `VOICE_WORKDIR` -> `<app_data>/workspace`, logs -> `<app_data>/logs/backend.log`) and cleans it up on exit.
 
 - **Interactive workspace (`app.tsx`, `Hero.tsx`, `DitherBg.tsx`).** Animated rotating `BeatHeading`, WebGL/canvas dither background with mouse-erase trail, Dark / Light theme toggle (`localStorage["voicert.theme"]`), live token and thinking streams, collapsible `ChainOfThoughtThread`, fenced `CodeBlockView` with one-click copy, inline `Allow` / `Deny` confirmation cards, `Auto` mode toggle, `Stop` turn cancellation, and `Chat History` toggle.
 
@@ -115,7 +115,7 @@ First public release of VoiceRT: a real-time, local-first voice agent and deskto
 
 - **Offline Kokoro phonemizer dependency in bundled builds.** `packaging/build_backend.py` now downloads and installs the pinned `en_core_web_sm==3.7.1` wheel into `backend-dist/site-packages` (and verifies `spacy.load('en_core_web_sm', enable=['tok2vec', 'tagger'])` during the build) so first-run TTS warm works without invoking `pip` on the user's machine.
 
-- **Orphaned Linux backend processes after forced app exit.** `src/tauri/src-tauri/src/backend.rs` now sets `PR_SET_PDEATHSIG(SIGTERM)` (and exits immediately if already reparented to PID 1) so even `kill -9` on the Tauri window terminates the spawned backend cleanly, matching Windows `taskkill /T /F` tree cleanup.
+- **Orphaned Linux backend processes after forced app exit.** `src/frontend/src-tauri/src/backend.rs` now sets `PR_SET_PDEATHSIG(SIGTERM)` (and exits immediately if already reparented to PID 1) so even `kill -9` on the Tauri window terminates the spawned backend cleanly, matching Windows `taskkill /T /F` tree cleanup.
 
 - **Silent startup port during first-run downloads.** `create_app` schedules warming in a background task (`state.start_warm()`) before uvicorn finishes binding `:8004`, so `/health` immediately responds with `warming: true` instead of appearing unreachable while weights download.
 
@@ -123,7 +123,7 @@ First public release of VoiceRT: a real-time, local-first voice agent and deskto
 
 - **Linux (Debian / Ubuntu):** `sudo apt install ./VoiceRT_0.0.1_amd64.deb`
 - **Windows:** run `VoiceRT_0.0.1_x64-setup.exe`
-- **From source (with local GPU support):** `uv sync`, then run `PYTHONPATH=. uv run python -m src.setup`, `PYTHONPATH=. uv run python -m src.models.download`, `PYTHONPATH=. uv run python -m src.server`, and `cd src/tauri && npm install && npm run tauri:dev`.
+- **From source (with local GPU support):** `uv sync`, then run `PYTHONPATH=. uv run python -m src.setup`, `PYTHONPATH=. uv run python -m src.models.download`, `PYTHONPATH=. uv run python -m src.server`, and `cd src/frontend && npm install && npm run tauri:dev`.
 
 #### Notes
 

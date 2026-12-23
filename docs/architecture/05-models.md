@@ -15,59 +15,59 @@ Each is a thin async facade over a concrete engine. The rule that makes them
 cheap: a facade imports its backend **lazily inside `_backend()`**, so
 `import src.models.llm` never loads weights.
 
-Voice and STT implementations: `src/models/vad.py`, `stt.py`, plus
-`whisper.py` for the Whisper-base leg and `kokoro.py` for Kokoro-82M.
+Voice and STT implementations: `src/models/vad.py` (Silero, unchanged),
+`stt.py`, `tts.py`, and `llm.py`, all backed by the pure-Rust engine in
+`src/models/inference/` (`qwen`, `whisper`, `kokoro`, `bonsai`) through the
+persistent `src/models/rust_engine.py` JSON-lines client.
 
 ## 5.2 `LlmConfig`
 
-`src/models/llm.py:144-241`. Defaults:
+`src/models/llm.py:LlmConfig`. Defaults:
 
-| Field | Default | Line |
+| Field | Default | Note |
 |---|---|---|
-| `model` | `Qwen/Qwen3-0.6B` | `llm.py:147` |
-| `backend` | `qwen` | `llm.py:165` |
-| `max_tokens` | 48 | `llm.py:168` |
-| `max_seq` | 8192 | `llm.py:169` |
-| `thinking` | `False` | `llm.py:172` |
+| `model` | `Qwen/Qwen3-0.6B` | tokenizer + Qwen pack id |
+| `backend` | `qwen` | or `bonsai`; cloud backends live in `provider.py` |
+| `max_tokens` | 48 | voice reply cap |
+| `max_seq` | 8192 | Qwen3 native window; Bonsai engine cap is 2048 |
+| `thinking` | `False` | Qwen3 template switch |
 
 `max_tokens: 48` is the single most consequential default in the file. A voice
 reply is a sentence, not an essay, and the tail of a decode is where small
 models start rambling.
 
-`thinking` controls whether Qwen3 `<think>` traces are kept; they are stripped
-from output by `split_thinking` (`llm.py:23`).
+`thinking` controls whether Qwen3 `<think>` traces are requested; callers split and strip them with
+`LlmModel.split_thinking`.
 
 ## 5.3 Backends
 
-Two survive: `qwen` (fused in-process) and `bonsai` (llama.cpp sidecar on
-a port, speaking HTTP). `SIDECAR_BACKENDS = ("bonsai",)` (`llm.py:16`).
+Offline legs run in the pure-Rust `voicert-infer` crate
+(`src/models/inference/`): `qwen` (Qwen3-0.6B), `whisper` (Whisper-base),
+`kokoro` (Kokoro-82M), and `bonsai` (Ternary Bonsai 2 27B GGUF, PTQ1_0).
+They share one persistent `serve` sidecar (JSON-lines RPC) and run on
+CPU/RAM.
 
-| Backend | Default port | Weights |
+| Backend | Weights | Engine |
 |---|---|---|
-| `qwen` | — (fused) | `Qwen/Qwen3-0.6B` on CUDA/CPU |
-| `bonsai` | 8081 | `prism-ml/Ternary-Bonsai-2-27B` GGUF |
+| `qwen` | `Qwen/Qwen3-0.6B` | Rust `qwen` module |
+| `bonsai` | `prism-ml/Ternary-Bonsai-2-27B-gguf` PTQ1_0 | Rust `bonsai` module |
 
-Retired 2026-10-05: `gemma`/`gemma270`/`qwen17`/`qwen06` sidecars,
-`minicpm`/`minicpm_q4k`, and Qwen2.5 bench defaults (now Qwen3-0.6B).
-STT is pure-torch Whisper-base, TTS is Kokoro + torch post — neither
-uses custom kernels anymore.
+Cloud backends run through `src/models/provider.py:ChatModel`; they hold
+no local weights. STT/TTS/VAD are unchanged in role, with Whisper and
+Kokoro inference now in Rust.
 
 ## 5.4 Readiness
 
-Two guards, both used by the eval runners so a run cannot silently pass on CPU:
-
-- `assert_cuda_leg` (`llm.py:75`) — aborts if the leg is not on CUDA.
-- `assert_ready_leg` (`llm.py:91`) — for sidecars, checks the server actually
-  answers.
-
-Every runner calls the first before generating. That is why the whole-dataset
-Kaggle runs are trustworthy: a CPU fallback fails fast instead of producing
-plausible-looking numbers at 30× the latency.
+`LlmModel.assert_ready_leg` is the backend-aware gate used by evals and
+benchmarks. For `qwen` and `bonsai` it constructs the Rust leg and checks the
+shared `voicert-infer` sidecar answers `ping`; the legacy CUDA check remains
+only for retired GPU weight legs, so a missing Rust binary fails fast with a
+clear build hint instead of silently falling back.
 
 ## 5.5 Streaming
 
-`LlmModel.stream` is an async generator yielding `LlmToken` (`llm.py:250`).
-`LlmResult` (`llm.py:242`) carries the assembled text.
+`LlmModel.stream` is an async generator yielding `LlmToken`; `LlmResult`
+carries the assembled text, timings, output ids and tool calls.
 
 `LocalChatModel._stream_raw` (`src/models/chat_model.py`) consumes it
 and does two things worth noting:
@@ -82,26 +82,24 @@ Non-streaming `generate` is the fallback (`chat_model.py:332-342`).
 
 ## 5.6 Memory as a model concern
 
-`src/models/runtime/` is the leaf layer — device, memory, profiler, tensor
-helpers, capacity and scheduler. It imports nothing from `engine/`, `models/`,
-or the Triton kernels.
+`src/models/runtime/` holds device, memory, profiler, capacity and
+scheduler helpers. The offline compute itself lives only in the Rust
+crate; Python facades send token ids and audio over the sidecar protocol.
 
-`src/models/triton_kernels/` holds hand-written kernels and per-leg surfaces;
-they import only raw-kernel siblings plus torch, never `models/`.
+## 5.7 Memory and VRAM
 
-`PYTHONPATH=.` is required because the kernels live at `src.models.triton_kernels`.
+The Rust offline legs use CPU/RAM; `VOICE_GUARD` preflight checks RAM for
+Qwen, Whisper, Kokoro and Bonsai and leaves GPU checks to any optional CUDA
+work. Attention and KV caches stay inside the Rust engine; Bonsai's cache
+is capped at `MAX_CTX=2048` and the agent budget follows that cap.
 
-## 5.7 VRAM
-
-On a 4 GB card, one GPU process at a time is a hard rule, not a preference — a
-second model instance is an OOM, which is what killed a GAIA run.
-
-`LlmConfig.backend` picks the local leg: `qwen` is Qwen3-0.6B fused
-Triton; `bonsai` is Ternary Bonsai 2 27B via a Prism-fork llama.cpp
-sidecar on `bonsai_port` (8081, `bonsai_ngl="auto"` probes free VRAM).
-Cloud backends (`groq`, `gemini`, `anthropic`, `openai`, `openrouter`,
-`deepseek`, `openai_compat`) use stock LangChain chat models and hold no
-local weights.
+Cloud backends (`opencode`, `github_copilot`, `groq`, `gemini`,
+`anthropic`, `openai`, `openrouter`, `deepseek`, `openai_compat`) use
+stock LangChain chat models and hold no local weights. Local login discovery
+(OpenCode/Copilot), in-app GitHub device-code OAuth (`src/models/oauth.py`
+via `/keys/login/{provider}`), browser login-page links, and BYOK status are
+exposed through `/keys` and `/model`; the bottom Settings panel renders
+offline downloads and cloud choices in one click-to-select list.
 
 ## 5.8 See also
 

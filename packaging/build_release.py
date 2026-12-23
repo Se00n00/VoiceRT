@@ -1,7 +1,7 @@
 """Build the bundled backend and Tauri installer for one host.
 
-Contract: writes ``src/tauri/src-tauri/backend-dist`` and installer files under
-``src/tauri/src-tauri/target/release/bundle``. Dependencies: fetch_python,
+Contract: writes ``src/frontend/src-tauri/backend-dist`` and installer files under
+``src/frontend/src-tauri/target/release/bundle``. Dependencies: fetch_python,
 uv, npm, cargo/tauri. Called by release operators and CI.
 """
 
@@ -14,14 +14,21 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from build_backend import DEFAULT_DEST, BackendBundle
+from fetch_python import TRIPLES, host_target
 
 ROOT = Path(__file__).resolve().parent.parent
-TAURI = ROOT / "src" / "tauri"
-HOST_TARGET = "windows" if os.name == "nt" else "linux"
-DEFAULT_BUNDLES = {"linux": "deb", "windows": "nsis"}
+TAURI = ROOT / "src" / "frontend"
+HOST_TARGET = host_target()
+DEFAULT_BUNDLES = {
+    "linux": "deb",
+    "macos-arm64": "dmg",
+    "macos-x64": "dmg",
+    "windows": "nsis",
+}
 BUNDLE_DIRS = {
     "appimage": "appimage",
     "deb": "deb",
+    "dmg": "dmg",
     "msi": "msi",
     "nsis": "nsis",
     "rpm": "rpm",
@@ -29,6 +36,7 @@ BUNDLE_DIRS = {
 BUNDLE_SUFFIXES = {
     "appimage": ".AppImage",
     "deb": ".deb",
+    "dmg": ".dmg",
     "msi": ".msi",
     "nsis": ".exe",
     "rpm": ".rpm",
@@ -66,13 +74,30 @@ class ReleaseBuilder:
             raise SystemExit(f"unknown bundles: {', '.join(unknown)}")
         return ",".join(names)
 
-    def _run(self, command: Sequence[str], cwd: Path) -> None:
+    def _run(self, command: Sequence[str], cwd: Path,
+             env: dict[str, str] | None = None) -> None:
         """Run one release command from the requested directory.
 
         ..
         """
         print("+", " ".join(command), flush=True)
-        subprocess.run(list(command), cwd=cwd, check=True)
+        subprocess.run(list(command), cwd=cwd, env=env, check=True)
+
+    def _appimage_env(self) -> dict[str, str]:
+        """Expose bundled backend library directories to linuxdeploy.
+
+        ..
+        """
+        env = dict(os.environ)
+        dirs = sorted({
+            str(path.parent)
+            for path in self.dest.rglob("*.so*")
+        })
+        extra = os.pathsep.join(dirs)
+        current = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = (
+            f"{extra}{os.pathsep}{current}" if current else extra)
+        return env
 
     def build_backend(self) -> None:
         """Build the relocatable Python backend bundle.
@@ -95,9 +120,12 @@ class ReleaseBuilder:
 
         ..
         """
+        env = None
+        if "appimage" in self.bundles.split(","):
+            env = self._appimage_env()
         self._run(
             (self.npm, "run", "tauri:build", "--", "--bundles", self.bundles),
-            TAURI)
+            TAURI, env=env)
 
     def artifacts(self) -> list[Path]:
         """Return the installer files for the requested bundles.
@@ -105,7 +133,7 @@ class ReleaseBuilder:
         ..
         """
         bundle_root = (
-            ROOT / "src" / "tauri" / "src-tauri" / "target" / "release"
+            ROOT / "src" / "frontend" / "src-tauri" / "target" / "release"
             / "bundle"
         )
         found: list[Path] = []
@@ -142,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description="build bundled release")
     parser.add_argument("--target", default=HOST_TARGET,
-                        choices=("linux", "windows"))
+                        choices=tuple(sorted(TRIPLES)))
     parser.add_argument("--bundles", default="")
     parser.add_argument("--dest", default=str(DEFAULT_DEST))
     parser.add_argument("--skip-backend", action="store_true")

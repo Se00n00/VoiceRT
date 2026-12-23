@@ -5,9 +5,9 @@ One estimator, two live consumers:
   ``langchain_core.messages.utils.trim_messages``),
 - the summarization trigger (``token_counter=count_messages``).
 
-Estimation order: llama-server ``/tokenize`` when a sidecar is warm
-(exact, one local HTTP call, cached per message) → ``chars/3.5`` fallback
-(mixed tool text runs denser than prose; 4.0 undercounts JSON/URLs).
+Estimation order: ``chars/3.5`` fallback (mixed tool text runs denser than
+prose; 4.0 undercounts JSON/URLs). Legacy sidecar ``/tokenize`` lookups stay
+for old callers when a URL is passed.
 
 Budget shape (16K reference — see README "Context Engineering")::
 
@@ -36,10 +36,10 @@ __all__ = [
     "for_backend",
 ]
 
-# Native context per backend. Bonsai ships 262K but runs at 16K here
-# (measured: prefill ~100 tok/s to 13.5K, decode ~1.1 tok/s at ngl=6).
+# Native context per backend. The pure-Rust Bonsai engine caps requests
+# at MAX_CTX=2048 (CPU/RAM KV cache); the harness budgets within that cap.
 CONTEXT_TOKENS = {
-    "bonsai": 16384,
+    "bonsai": 2048,
     "qwen": 8192,
     "groq": 131072,
     "gemini": 65536,
@@ -73,8 +73,7 @@ class BudgetConfig(BaseModel):
 
 
 BUDGETS = {
-    # 16K reference row: matches the README diagram exactly.
-    "bonsai": BudgetConfig(ctx=16384, think_cap=128, step_floor=512),
+    "bonsai": BudgetConfig(ctx=2048, think_cap=128, step_floor=512),
     "qwen": BudgetConfig(ctx=8192, think_cap=256, step_floor=256),
 }
 
