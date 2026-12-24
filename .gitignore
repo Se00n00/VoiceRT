@@ -87,3 +87,6 @@ src/frontend/src-tauri/gen/apple/
 next-env.d.ts
 *.tsbuildinfo
 .vercel/
+
+# deepagents offloaded large tool results (runtime spill)
+large_tool_results/
