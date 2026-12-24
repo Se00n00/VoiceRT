@@ -136,7 +136,17 @@ export class LiveRun {
   action(action: Record<string, unknown>): void {
     this.dirty = true;
     const name = String(action.action ?? action.op ?? action.tool ?? "tool");
+    const planner = this.ensurePlanner();
     this.completeThinking();
+    if (!planner.agents.some((agent) => agent.kind === "thought")) {
+      planner.agents.push({
+        id: this.nextId("think"),
+        name: "thinking",
+        task: "Plan how to answer the request",
+        state: "done",
+        kind: "thought",
+      });
+    }
     if (name === "task") {
       const type = String(action.subagent_type ?? action.type ?? "specialist").trim() || "specialist";
       const description = String(action.description ?? action.prompt ?? "");
@@ -151,7 +161,6 @@ export class LiveRun {
       this.stack.push(taskId);
       return;
     }
-    const planner = this.ensurePlanner();
     const id = this.nextId("step");
     planner.agents.push({ id, name, task: argSummary(action) || "Running", state: "working", kind: "tool" });
     this.stack.push(id);
@@ -170,6 +179,17 @@ export class LiveRun {
       const preview = shortText(text, 56);
       if (preview) found.run.result = preview;
     }
+    const planner = this.ensurePlanner();
+    const review = shortText(text, 60);
+    const thoughtId = this.nextId("think");
+    planner.agents.push({
+      id: thoughtId,
+      name: "thinking",
+      task: review ? `Consider the result: ${review}` : "Review the result and decide the next step",
+      state: "working",
+      kind: "thought",
+    });
+    this.thinkingId = thoughtId;
   }
 
   /** Complete a blocked tool call (the harness sends deny instead of observation). */

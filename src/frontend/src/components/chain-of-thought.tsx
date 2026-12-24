@@ -340,7 +340,7 @@ export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRest
   const [endedAt, setEndedAt] = createSignal<number | undefined>(props.data.endedAt);
   const [clock, setClock] = createSignal(Date.now());
   const [folded, setFolded] = createSignal<Record<string, boolean>>({});
-  const [collapsed, setCollapsed] = createSignal(false);
+  const [collapsed, setCollapsed] = createSignal(props.data.state === "done");
   const [follow, setFollow] = createSignal(true);
   const [overflowing, setOverflowing] = createSignal(false);
   const [atBottom, setAtBottom] = createSignal(true);
@@ -458,6 +458,13 @@ export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRest
     setFolded((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
+  let lastState: RunState | null = null;
+  createEffect(() => {
+    const next = state();
+    if (lastState !== null && lastState !== "done" && next === "done") setCollapsed(true);
+    lastState = next;
+  });
+
   const stopRun = () => {
     setEndedAt(Date.now());
     setLocalState("stopped");
@@ -470,6 +477,7 @@ export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRest
     setClock(Date.now());
     setFollow(true);
     setAtBottom(true);
+    setCollapsed(false);
     setLocalState("running");
     props.onRestart?.();
   };

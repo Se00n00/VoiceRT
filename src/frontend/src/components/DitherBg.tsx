@@ -259,14 +259,14 @@ export function DitherBg(props: { scrollId: string; light: boolean }) {
     createEffect(() => {
       const light = props.light;
       (waveUniforms.backgroundColor!.value as THREE.Color).setRGB(
-        light ? 0.87 : 0,
-        light ? 0.89 : 0,
-        light ? 0.94 : 0,
+        light ? 0.9 : 0,
+        light ? 0.9 : 0,
+        light ? 0.9 : 0,
       );
       (waveUniforms.waveColor!.value as THREE.Color).setRGB(
-        light ? 0.53 : 0.34,
-        light ? 0.58 : 0.34,
-        light ? 0.73 : 0.34,
+        light ? 0.5 : 0.34,
+        light ? 0.5 : 0.34,
+        light ? 0.52 : 0.34,
       );
     });
 

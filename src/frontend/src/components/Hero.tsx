@@ -601,7 +601,7 @@ export function Transcript(props: { msgs: Msg[]; liveCotId?: string | null; live
                       id={`msg-${m.id}`}
                       class={`px-1 py-0.5 text-sm ${
                         m.who === "agent"
-                          ? "text-white/85"
+                          ? "bub-agent text-white/85"
                           : m.who === "err"
                             ? "text-red-200"
                             : "text-white/45"

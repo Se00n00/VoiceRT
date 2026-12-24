@@ -1,5 +1,5 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { BackPanel } from "./components/BackPanel.js";
 import { BottomDock, type DockNotice } from "./components/BottomDock.js";
 import { ConnectionPanel } from "./components/ConnectionPanel.js";
@@ -14,7 +14,8 @@ import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js
 import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
 import { SettingsPanel } from "./components/SettingsPanel.js";
-import { ThemePanel, type ThemeName, type WallpaperName } from "./components/ThemePanel.js";
+import { ThemePanel, hydeThemeId, hydeThemeName, modeById, themeLabel, type ModeName, type ThemeId } from "./components/ThemePanel.js";
+import { contrastInk, fetchHydeCatalog, hexToRgb, hydeWallpaperUrl, type HydeCatalog } from "./api/hyde.js";
 import { WarpOrb } from "./components/WarpOrb.js";
 import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, saveCot, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import { OpenCodeClient, OpenCodeStore, type OpenCodeMessage } from "./api/opencode.js";
@@ -32,26 +33,39 @@ const FEEDBACK_URLS = {
   feature: "https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml",
 } as const;
 
-/** Saved appearance, defaulting fresh installs to the Arch Linux preset. */
-function loadTheme(): ThemeName {
+/** Saved visual mode (dark/light), migrating the legacy theme key. */
+function loadMode(): ModeName {
   try {
-    const saved = localStorage.getItem("voicert.theme");
-    if (saved === "light" || saved === "arch" || saved === "dark") return saved;
+    const saved = localStorage.getItem("voicert.mode");
+    if (saved === "dark" || saved === "light") return saved;
+    const legacy = localStorage.getItem("voicert.theme");
+    if (legacy === "light") return "light";
   } catch {
     /* storage unavailable */
   }
-  return "arch";
+  return "dark";
 }
 
-/** Saved wallpaper, defaulting fresh installs to the animated Dither backdrop. */
-function loadWallpaper(): WallpaperName {
+/** Saved theme id (Dither or hyde:<name>), migrating legacy custom themes. */
+function loadTheme(): ThemeId {
   try {
-    const saved = localStorage.getItem("voicert.wallpaper");
-    if (saved === "none" || saved === "dither") return saved;
+    const saved = localStorage.getItem("voicert.theme");
+    if (saved === "dither" || saved === "monotonic") return "dither";
+    if (saved === "hyde") return "hyde:";
+    if (saved && saved.startsWith("hyde:")) return saved as ThemeId;
   } catch {
     /* storage unavailable */
   }
   return "dither";
+}
+
+/** Saved HyDE wallpaper selection inside the chosen HyDE theme. */
+function loadHydeWallpaper(): string {
+  try {
+    return localStorage.getItem("voicert.hydeWallpaper") ?? "";
+  } catch {
+    return "";
+  }
 }
 
 /** Whether the first-run welcome tour was already finished or skipped. */
@@ -95,10 +109,10 @@ const PANEL_CONFIG: Record<BackPanelId, PanelConfig> = {
   theme: {
     icon: "palette",
     title: "Appearance",
-    subtitle: "Theme palette and backdrop behind the chat",
-    widthClass: "max-w-3xl",
-    bodyMaxClass: "max-h-[54vh]",
-    outerMaxClass: "max-h-[62vh]",
+    subtitle: "",
+    widthClass: "max-w-5xl",
+    bodyMaxClass: "max-h-[64vh]",
+    outerMaxClass: "max-h-[72vh]",
   },
   pair: {
     icon: "qr-code",
@@ -320,14 +334,17 @@ export function App() {
   const [projects, setProjects] = createSignal<Project[]>(ProjectStore.load());
   const [activeProject, setActiveProject] = createSignal<string | null>(ProjectStore.loadActive());
   const [hist, setHist] = createSignal<{ vram: number; gpu: number; cpu: number; ctx: number }[]>([]);
-  const [theme, setTheme] = createSignal<ThemeName>(loadTheme());
-  const [wallpaper, setWallpaper] = createSignal<WallpaperName>(loadWallpaper());
+  const [mode, setMode] = createSignal<ModeName>(loadMode());
+  const [theme, setTheme] = createSignal<ThemeId>(loadTheme());
+  const [hydeCatalog, setHydeCatalog] = createSignal<HydeCatalog | null>(null);
+  const [hydeWallpaper, setHydeWallpaper] = createSignal(loadHydeWallpaper());
   const [onboardingOpen, setOnboardingOpen] = createSignal(!loadOnboarded());
 
   /** Open one back-panel section below the bar, or close it when active. */
   function togglePanel(name: BackPanelId): void {
     setBackPanel((cur) => (cur === name ? null : name));
     if (name === "metrics") void refresh();
+    if (name === "theme") void refreshHyde();
   }
 
   /** Shell metadata for the currently open back panel (null when closed). */
@@ -340,7 +357,7 @@ export function App() {
           ? "live"
           : "waiting"
         : id === "theme"
-          ? `${theme() === "arch" ? "Arch Linux" : theme() === "dark" ? "Dark" : "Light"} · ${wallpaper() === "dither" ? "Dither" : "Flat"}`
+          ? `${modeById(mode()).label} · ${themeLabel(theme())}`
           : id === "connectors"
             ? `${connectors().length} enabled`
             : id === "pair"
@@ -371,17 +388,103 @@ export function App() {
     }
   }
 
-  /** Apply a theme preset. */
-  function chooseTheme(next: ThemeName): void {
-    setTheme(next);
-    persistAppearance("voicert.theme", next);
+  /** Apply a visual mode (dark / light). */
+  function chooseMode(next: ModeName): void {
+    setMode(next);
+    persistAppearance("voicert.mode", next);
   }
 
-  /** Apply a wallpaper independently of the theme. */
-  function chooseWallpaper(next: WallpaperName): void {
-    setWallpaper(next);
-    persistAppearance("voicert.wallpaper", next);
+  /** Apply a theme: Dither or one installed HyDE theme. */
+  function chooseTheme(next: ThemeId): void {
+    const previous = theme();
+    setTheme(next);
+    persistAppearance("voicert.mode", mode());
+    persistAppearance("voicert.theme", next);
+    if (next.startsWith("hyde:")) {
+      const catalog = hydeCatalog();
+      const entry = catalog?.themes.find((item) => item.name === hydeThemeName(next));
+      if (entry && previous !== next) {
+        const wall = entry.activeWallpaper || entry.wallpapers[0] || "";
+        setHydeWallpaper(wall);
+        persistAppearance("voicert.hydeWallpaper", wall);
+      }
+      if (!catalog) void refreshHyde();
+    }
   }
+
+  /** Hydrate the installed HyDE catalog and clamp the active selection to it. */
+  async function refreshHyde(): Promise<void> {
+    const catalog = await fetchHydeCatalog();
+    setHydeCatalog(catalog);
+    if (!catalog || catalog.themes.length === 0) return;
+    if (!theme().startsWith("hyde:")) return;
+    const wanted = hydeThemeName(theme());
+    const entry =
+      catalog.themes.find((item) => item.name === wanted) ??
+      catalog.themes.find((item) => item.name === catalog.active.theme) ??
+      catalog.themes[0]!;
+    if (theme() !== hydeThemeId(entry.name)) {
+      setTheme(hydeThemeId(entry.name));
+      persistAppearance("voicert.theme", hydeThemeId(entry.name));
+    }
+    const storedWall = hydeWallpaper();
+    const nextWall = entry.wallpapers.includes(storedWall)
+      ? storedWall
+      : entry.activeWallpaper || entry.wallpapers[0] || "";
+    if (nextWall !== storedWall) {
+      setHydeWallpaper(nextWall);
+      persistAppearance("voicert.hydeWallpaper", nextWall);
+    }
+  }
+
+  /** Pick one wallpaper inside the selected HyDE theme. */
+  function chooseHydeWallpaper(name: string): void {
+    setHydeWallpaper(name);
+    persistAppearance("voicert.hydeWallpaper", name);
+  }
+
+  /** Resolved HyDE theme + wallpaper for rendering the HyDE theme. */
+  const hydeSelected = createMemo(() => {
+    if (!theme().startsWith("hyde:")) return null;
+    const catalog = hydeCatalog();
+    if (!catalog || catalog.themes.length === 0) return null;
+    const entry = catalog.themes.find((item) => item.name === hydeThemeName(theme()));
+    if (!entry) return null;
+    const wallpaper = entry.wallpapers.includes(hydeWallpaper())
+      ? hydeWallpaper()
+      : entry.activeWallpaper || entry.wallpapers[0] || "";
+    return { catalog, entry, wallpaper };
+  });
+
+  /** CSS class for the active theme pack (Dither vs HyDE). */
+  const themeClass = () => (theme().startsWith("hyde:") ? "theme-hyde" : "theme-dither");
+
+  /** CSS variable overrides carrying the selected HyDE palette + font. */
+  const hydeRootStyle = createMemo((): JSX.CSSProperties | undefined => {
+    if (!theme().startsWith("hyde:")) return undefined;
+    const selected = hydeSelected();
+    if (!selected) return undefined;
+    const { palette, font } = selected.entry;
+    const [r, g, b] = hexToRgb(palette.accent);
+    const light = mode() === "light";
+    const ink = contrastInk(palette.accent);
+    const fontStack = `"${font.replace(/"/g, "")}", "JetBrains Mono", ui-monospace, monospace`;
+    return {
+      "--ui-font": fontStack,
+      "--ui-accent": palette.accent,
+      "--ui-accent-ink": ink,
+      "--ui-accent-soft": `rgba(${r}, ${g}, ${b}, ${light ? 0.12 : 0.18})`,
+      "--ui-accent-softer": `rgba(${r}, ${g}, ${b}, ${light ? 0.06 : 0.09})`,
+      "--ui-accent-ring": `rgba(${r}, ${g}, ${b}, ${light ? 0.5 : 0.62})`,
+      "--ui-accent-border": `rgba(${r}, ${g}, ${b}, ${light ? 0.42 : 0.52})`,
+      "--ui-accent-text": light ? palette.accent : palette.accent2,
+      "--bp-accent": palette.accent,
+      "--bp-accent-rgb": `${r}, ${g}, ${b}`,
+      "--bp-accent-ink": ink,
+      "--hyde-bg": palette.background,
+      "--hyde-fg": palette.foreground,
+    } as JSX.CSSProperties;
+  });
 
   /** Close the welcome tour and remember it so it only auto-opens once. */
   function finishOnboarding(): void {
@@ -405,8 +508,8 @@ export function App() {
     setOnboardingOpen(true);
   }
 
-  function toggleTheme(): void {
-    chooseTheme(theme() === "light" ? "dark" : "light");
+  function toggleMode(): void {
+    chooseMode(mode() === "light" ? "dark" : "light");
   }
 
   function touchRecent(id: string, name: string): void {
@@ -1361,6 +1464,7 @@ export function App() {
     window.addEventListener("keydown", onGlobalKeys);
     if (getAPI()) {
       void refresh();
+      void refreshHyde();
       void fetchTitle(sessionId()).then((t) => {
         if (t.trim()) setSessionName(t.trim());
       });
@@ -1555,21 +1659,29 @@ export function App() {
 
   return (
     <div
-      class={`app-shell flex h-[100dvh] w-screen flex-col overflow-hidden ${
-        theme() === "light"
-          ? "theme-light bg-[#dfe3ef]"
-          : theme() === "arch"
-            ? "theme-arch bg-[#020408]"
-            : "bg-black"
+      class={`app-shell flex h-[100dvh] w-screen flex-col overflow-hidden ${themeClass()} ${
+        mode() === "light" ? "theme-light" : "mode-dark"
       }`}
+      style={hydeRootStyle()}
     >
       <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-none">
         <section class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none ring-1 ring-black">
-        <Show when={wallpaper() === "dither"}>
-          <DitherBg scrollId="hero-scroll" light={theme() === "light"} />
+        <Show when={theme() === "dither"}>
+          <DitherBg scrollId="hero-scroll" light={mode() === "light"} />
+        </Show>
+        <Show when={theme().startsWith("hyde:")}>
+          <div
+            class="theme-wallpaper theme-wallpaper-hyde"
+            style={{
+              "background-image": hydeSelected()
+                ? `url("${hydeWallpaperUrl(hydeSelected()!.entry.name, hydeSelected()!.wallpaper)}")`
+                : undefined,
+            }}
+            aria-hidden="true"
+          />
         </Show>
         {/* Full-width top band uses the same eraser as chat: clean upper stage. */}
-        <Show when={wallpaper() === "dither"}>
+        <Show when={theme() === "dither"}>
           <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
         </Show>
 
@@ -1676,13 +1788,21 @@ export function App() {
                 subtitle={p().subtitle}
                 widthClass={p().widthClass}
                 bodyMaxClass={p().bodyMaxClass}
+                bare={backPanel() === "theme"}
                 onClose={() => setBackPanel(null)}
               >
                 <Show when={backPanel() === "metrics"}>
                   <MetricsPanel hist={hist()} metrics={metrics()} ctx={ctxPct()} legs={legs()} />
                 </Show>
                 <Show when={backPanel() === "theme"}>
-                  <ThemePanel theme={theme()} wallpaper={wallpaper()} onTheme={chooseTheme} onWallpaper={chooseWallpaper} />
+                  <ThemePanel
+                    mode={mode()}
+                    theme={theme()}
+                    onTheme={chooseTheme}
+                    hydeCatalog={hydeCatalog()}
+                    hydeWallpaper={hydeWallpaper()}
+                    onHydeWallpaper={chooseHydeWallpaper}
+                  />
                 </Show>
                 <Show when={backPanel() === "pair" && !mobile()}>
                   <div class="bp-card p-4 sm:p-5">
@@ -1730,15 +1850,15 @@ export function App() {
             <Icon name="activity" />
           </button>
           <button
-            title={theme() === "light" ? "Switch to dark" : "Switch to light"}
-            aria-label="Toggle dark / light theme"
-            onClick={toggleTheme}
+            title={mode() === "light" ? "Switch to dark" : "Switch to light"}
+            aria-label="Toggle dark / light mode"
+            onClick={toggleMode}
             class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/70 transition-colors duration-200 hover:bg-white/10 hover:text-white max-sm:hidden sm:h-8 sm:w-8"
           >
-            <Icon name={theme() === "light" ? "moon" : "sun"} />
+            <Icon name={mode() === "light" ? "moon" : "sun"} />
           </button>
           <button
-            title="Appearance — theme & wallpaper"
+            title="Appearance — themes"
             aria-label="Open appearance panel"
             aria-expanded={backPanel() === "theme"}
             onClick={() => togglePanel("theme")}
@@ -1972,10 +2092,10 @@ export function App() {
         <Onboarding
           mobile={mobile()}
           hasKey={localHasKey()}
+          mode={mode()}
           theme={theme()}
-          wallpaper={wallpaper()}
           onTheme={chooseTheme}
-          onWallpaper={chooseWallpaper}
+          hydeCatalog={hydeCatalog()}
           onOpenSettings={openSettingsFromOnboarding}
           onDone={finishOnboarding}
         />

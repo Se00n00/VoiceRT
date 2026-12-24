@@ -46,6 +46,7 @@ from . import state
 from .auth import RemoteAuthMiddleware
 from .routes import (
     chat_router,
+    hyde_router,
     keys_router,
     models_router,
     pair_router,
@@ -77,6 +78,7 @@ def create_app(agent=None):
     app.include_router(voice_router)
     app.include_router(turns_router)
     app.include_router(chat_router)
+    app.include_router(hyde_router)
     app.include_router(talk_router)
     app.include_router(keys_router)
     app.include_router(models_router)

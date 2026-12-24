@@ -187,53 +187,6 @@ body {
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.9) 35%, transparent 100%);
 }
 
-/* ---------- Arch Linux theme: dark shell with Arch blue accents ---------- */
-.theme-arch .winbar {
-  color: rgba(214, 238, 250, 0.62) !important;
-}
-.theme-arch .winbar-btn {
-  color: rgba(214, 238, 250, 0.68) !important;
-}
-.theme-arch .winbar-btn:hover {
-  background: rgba(23, 147, 209, 0.16) !important;
-  color: #e8f8ff !important;
-}
-.theme-arch .winbar-btn.winclose:hover {
-  background: #dc2626 !important;
-  color: #fff !important;
-}
-.theme-arch .barmini {
-  color: rgba(214, 238, 250, 0.4) !important;
-}
-.theme-arch .bg-sky-400,
-.theme-arch .bg-sky-400\/90 {
-  background-color: #1793d1 !important;
-}
-.theme-arch .text-sky-200 {
-  color: #a7e6ff !important;
-}
-.theme-arch .text-sky-300 {
-  color: #7bd4f7 !important;
-}
-.theme-arch .text-sky-400 {
-  color: #35b6ea !important;
-}
-.theme-arch .bg-sky-400\/15 {
-  background-color: rgba(23, 147, 209, 0.15) !important;
-}
-.theme-arch .bg-sky-400\/25 {
-  background-color: rgba(23, 147, 209, 0.25) !important;
-}
-.theme-arch .ring-sky-300\/30 {
-  --tw-ring-color: rgba(53, 182, 234, 0.3) !important;
-}
-.theme-arch .ring-sky-400 {
-  --tw-ring-color: rgba(53, 182, 234, 0.8) !important;
-}
-.theme-arch .border-sky-400\/50 {
-  border-color: rgba(53, 182, 234, 0.5) !important;
-}
-
 /* Appearance picker stays readable when the light theme remaps white utilities. */
 .theme-light .theme-panel {
   background: rgba(255, 255, 255, 0.96) !important;
@@ -382,11 +335,6 @@ body {
 .app-shell.theme-light {
   --bp-accent: #0284c7;
   --bp-accent-rgb: 2, 132, 199;
-  --bp-accent-ink: #ffffff;
-}
-.app-shell.theme-arch {
-  --bp-accent: #1793d1;
-  --bp-accent-rgb: 23, 147, 209;
   --bp-accent-ink: #ffffff;
 }
 .bp {
@@ -752,41 +700,6 @@ body {
   color: var(--bp-accent);
   background: rgba(var(--bp-accent-rgb), 0.08);
   box-shadow: inset 0 0 0 1px rgba(var(--bp-accent-rgb), 0.22);
-}
-
-/* ---- appearance tiles ---- */
-.theme-shot {
-  position: relative;
-  display: block;
-  height: 96px;
-  overflow: hidden;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.34);
-}
-.theme-shot::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(circle at 1px 1px, var(--shot-dot, rgba(255, 255, 255, 0.25)) 1px, transparent 1.35px);
-  background-size: 6px 6px;
-  opacity: 0.78;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 26%, black 76%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, black 26%, black 76%, transparent 100%);
-}
-.theme-shot-plain::before {
-  display: none;
-}
-.theme-shot-dither::before {
-  background-image: radial-gradient(circle at 1px 1px, var(--shot-dot, rgba(255, 255, 255, 0.6)) 1px, transparent 1.5px);
-  background-size: 6px 6px;
-  opacity: 0.9;
-  -webkit-mask-image: radial-gradient(ellipse at 50% 46%, black 22%, transparent 88%);
-  mask-image: radial-gradient(ellipse at 50% 46%, black 22%, transparent 88%);
-}
-@media (max-width: 640px) {
-  .theme-shot {
-    height: 84px;
-  }
 }
 
 /* ---- connectors shelf ---- */
@@ -2512,4 +2425,451 @@ body {
 /* Code blocks flip to a pale surface with the light theme's ink remap. */
 .theme-light .code-block-view {
   background: #f4f6fb !important;
+}
+
+/* ================= appearance: dither + installed HyDE themes ================= */
+
+.app-shell {
+  --ui-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ui-accent: #f4f4f5;
+  --ui-accent-ink: #09090b;
+  --ui-accent-soft: rgba(255, 255, 255, 0.12);
+  --ui-accent-softer: rgba(255, 255, 255, 0.06);
+  --ui-accent-ring: rgba(255, 255, 255, 0.55);
+  --ui-accent-border: rgba(255, 255, 255, 0.45);
+  --ui-accent-text: #f4f4f5;
+  --ui-muted: rgba(255, 255, 255, 0.62);
+  --ui-faint: rgba(255, 255, 255, 0.4);
+  font-family: var(--ui-font);
+  background: #070709;
+}
+
+/* --- dither theme (monochrome + animated dither wallpaper) --- */
+.app-shell.theme-dither {
+  --ui-accent: #f4f4f5;
+  --ui-accent-ink: #09090b;
+  --ui-accent-soft: rgba(255, 255, 255, 0.12);
+  --ui-accent-softer: rgba(255, 255, 255, 0.06);
+  --ui-accent-ring: rgba(255, 255, 255, 0.55);
+  --ui-accent-border: rgba(255, 255, 255, 0.45);
+  --ui-accent-text: #f4f4f5;
+  --ui-muted: rgba(255, 255, 255, 0.62);
+  --ui-faint: rgba(255, 255, 255, 0.4);
+  --bp-accent: #f4f4f5;
+  --bp-accent-rgb: 244, 244, 245;
+  --bp-accent-ink: #09090b;
+  background: #050505;
+}
+.app-shell.theme-dither.theme-light {
+  --ui-accent: #171717;
+  --ui-accent-ink: #ffffff;
+  --ui-accent-soft: rgba(23, 23, 23, 0.1);
+  --ui-accent-softer: rgba(23, 23, 23, 0.06);
+  --ui-accent-ring: rgba(23, 23, 23, 0.55);
+  --ui-accent-border: rgba(23, 23, 23, 0.45);
+  --ui-accent-text: #171717;
+  --ui-muted: rgba(28, 36, 56, 0.6);
+  --ui-faint: rgba(28, 36, 56, 0.45);
+  --bp-accent: #171717;
+  --bp-accent-rgb: 23, 23, 23;
+  --bp-accent-ink: #ffffff;
+  background: #e6e6e6;
+}
+
+/* --- accent token overrides for Tailwind sky utilities --- */
+.app-shell .bg-sky-400,
+.app-shell .bg-sky-400\/90,
+.app-shell .bg-sky-300 {
+  background-color: var(--ui-accent) !important;
+  color: var(--ui-accent-ink);
+}
+.app-shell .bg-sky-400\/20,
+.app-shell .bg-sky-400\/15,
+.app-shell .bg-sky-400\/10 {
+  background-color: var(--ui-accent-soft) !important;
+}
+.app-shell .text-sky-200,
+.app-shell .text-sky-300,
+.app-shell .text-sky-400,
+.app-shell .text-sky-300\/90,
+.app-shell .text-sky-300\/80,
+.app-shell .text-sky-300\/70 {
+  color: var(--ui-accent-text) !important;
+}
+.app-shell .ring-sky-400\/80,
+.app-shell .ring-sky-400,
+.app-shell .ring-sky-300\/60,
+.app-shell .ring-sky-300\/50,
+.app-shell .ring-sky-300\/30,
+.app-shell .ring-sky-300 {
+  --tw-ring-color: var(--ui-accent-ring) !important;
+}
+.app-shell .border-sky-400 {
+  border-color: var(--ui-accent-border) !important;
+}
+.app-shell .hover\:bg-sky-400\/25:hover,
+.app-shell .hover\:bg-sky-300:hover {
+  background-color: var(--ui-accent-soft) !important;
+}
+.app-shell .winbar,
+.app-shell .winbar-btn {
+  color: var(--ui-muted) !important;
+}
+.app-shell .barmini {
+  color: var(--ui-faint) !important;
+}
+.app-shell .winbar-btn:hover {
+  color: #fff !important;
+}
+
+/* chat bubbles: flat, no glow */
+.app-shell .bub-you {
+  box-shadow: none;
+}
+.app-shell .bub-agent {
+  box-shadow: none;
+}
+.app-shell.theme-dither .bub-you {
+  background: #141414 !important;
+  color: #f4f4f5 !important;
+  border-radius: 8px !important;
+  box-shadow: none;
+  --tw-ring-color: rgba(255, 255, 255, 0.22);
+}
+.app-shell.theme-dither.theme-light .bub-you {
+  background: #f4f4f4 !important;
+  color: #171717 !important;
+  box-shadow: none;
+  --tw-ring-color: rgba(20, 20, 20, 0.22);
+}
+.app-shell.theme-dither .bub-agent {
+  margin-top: 2px;
+  padding: 9px 12px;
+  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 0 8px 8px 0;
+  background: rgba(255, 255, 255, 0.025);
+}
+.app-shell.theme-dither.theme-light .bub-agent {
+  border-left-color: rgba(20, 20, 20, 0.25);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* chain-of-thought card: dither theme */
+.app-shell.theme-dither .cot-card {
+  border-radius: 8px;
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(12, 12, 12, 0.94);
+  box-shadow: none;
+  --cot-pill-bg: rgba(255, 255, 255, 0.12);
+  --cot-pill-fg: #f4f4f5;
+  --cot-pill-done-bg: rgba(255, 255, 255, 0.08);
+  --cot-pill-done-fg: rgba(244, 244, 245, 0.7);
+  --cot-spinner: #f4f4f5;
+  --cot-btn-bg: #161616;
+  --cot-btn-border: rgba(255, 255, 255, 0.22);
+  --cot-btn-fg: #f4f4f5;
+  --cot-focus: rgba(255, 255, 255, 0.65);
+}
+.app-shell.theme-dither.theme-light .cot-card {
+  border-color: rgba(20, 20, 20, 0.22);
+  background: #ffffff;
+  box-shadow: none;
+  --cot-pill-bg: #e5e5e5;
+  --cot-pill-fg: #171717;
+  --cot-spinner: #171717;
+  --cot-btn-bg: #ffffff;
+  --cot-btn-border: #d4d4d4;
+  --cot-btn-fg: #171717;
+  --cot-focus: rgba(20, 20, 20, 0.55);
+}
+.app-shell.theme-dither .cot-avatar {
+  filter: grayscale(1);
+}
+
+/* --- HyDE theme: selected installed theme supplies wallpaper, palette, font --- */
+.theme-wallpaper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.app-shell.theme-hyde {
+  background: #0b0e15;
+}
+.app-shell.theme-hyde.theme-light {
+  background: #e8edf5;
+}
+.app-shell.theme-hyde .theme-wallpaper-hyde {
+  background-color: #0b0e15;
+}
+.app-shell.theme-hyde .theme-wallpaper-hyde::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 8, 14, 0.55) 0%, rgba(6, 8, 14, 0.28) 45%, rgba(6, 8, 14, 0.62) 100%);
+}
+.app-shell.theme-hyde.theme-light .theme-wallpaper-hyde::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.4) 45%, rgba(255, 255, 255, 0.66) 100%);
+}
+.app-shell.theme-hyde .bub-you {
+  background: var(--ui-accent) !important;
+  color: var(--ui-accent-ink) !important;
+  border-radius: 16px 16px 4px 16px !important;
+  border: 1px solid var(--ui-accent-border);
+  box-shadow: none;
+  --tw-ring-color: var(--ui-accent-border);
+}
+.app-shell.theme-hyde .bub-agent {
+  margin-top: 2px;
+  padding: 11px 14px;
+  border: 1px solid var(--ui-accent-border);
+  border-radius: 16px 16px 16px 4px;
+  background: rgba(9, 11, 18, 0.68);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  box-shadow: none;
+}
+.app-shell.theme-hyde.theme-light .bub-agent {
+  background: rgba(255, 255, 255, 0.82);
+}
+.app-shell.theme-hyde .cot-card {
+  border-radius: 16px;
+  border-color: var(--ui-accent-border);
+  background: rgba(9, 11, 18, 0.84);
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.65);
+  --cot-pill-bg: var(--ui-accent-soft);
+  --cot-pill-fg: var(--ui-accent-text);
+  --cot-pill-done-bg: rgba(255, 255, 255, 0.09);
+  --cot-pill-done-fg: rgba(244, 244, 245, 0.7);
+  --cot-spinner: var(--ui-accent);
+  --cot-btn-bg: rgba(255, 255, 255, 0.06);
+  --cot-btn-border: var(--ui-accent-border);
+  --cot-btn-fg: #f4f4f5;
+  --cot-focus: var(--ui-accent-ring);
+}
+.app-shell.theme-hyde.theme-light .cot-card {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 16px 36px -22px rgba(20, 30, 60, 0.3);
+  --cot-pill-done-bg: rgba(20, 30, 60, 0.08);
+  --cot-pill-done-fg: rgba(20, 26, 46, 0.65);
+  --cot-btn-bg: rgba(255, 255, 255, 0.75);
+  --cot-btn-fg: #141a2e;
+}
+.app-shell.theme-hyde pre,
+.app-shell.theme-hyde code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important;
+}
+
+/* --- appearance panel (bare, themes only) --- */
+.bp-bare {
+  position: relative;
+}
+.bp-bare-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 3;
+  background: rgba(0, 0, 0, 0.3);
+}
+.bp-bare > .thin-scroll > .bp-anim {
+  padding-top: 34px;
+}
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.theme-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+.theme-card[aria-pressed="true"] {
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ui-accent-border);
+}
+.theme-card:focus-visible {
+  outline: 2px solid var(--ui-accent-ring);
+  outline-offset: 2px;
+}
+.theme-card-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: #111;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.theme-card-shot-dither[data-mode="dark"] {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.36) 1px, transparent 1.4px) 0 0 / 6px 6px,
+    linear-gradient(135deg, #070707 0%, #1f1f1f 100%);
+}
+.theme-card-shot-dither[data-mode="light"] {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(20, 20, 20, 0.28) 1px, transparent 1.4px) 0 0 / 6px 6px,
+    linear-gradient(135deg, #f4f4f4 0%, #d4d4d4 100%);
+}
+.theme-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px 1px;
+}
+.theme-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.8);
+}
+.theme-card[aria-pressed="true"] .theme-card-name {
+  color: #fff;
+}
+.theme-card-swatch {
+  flex: none;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+.theme-card-swatch i {
+  width: 6px;
+  height: 6px;
+  border-radius: 0 0 3px 0;
+}
+.theme-card-swatch[data-mode="dark"] {
+  background: #0a0a0a;
+}
+.theme-card-swatch[data-mode="dark"] i {
+  background: #f4f4f5;
+}
+.theme-card-swatch[data-mode="light"] {
+  background: #f4f4f4;
+}
+.theme-card-swatch[data-mode="light"] i {
+  background: #171717;
+}
+.theme-card-active-dot {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+.theme-card-check {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ui-accent);
+  color: var(--ui-accent-ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.theme-light .theme-card {
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(20, 30, 60, 0.12);
+}
+.theme-light .theme-card:hover {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(20, 30, 60, 0.2);
+}
+.theme-light .theme-card[aria-pressed="true"] {
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ui-accent-border);
+}
+.theme-light .theme-card-name {
+  color: rgba(20, 26, 46, 0.78);
+}
+.theme-light .theme-card[aria-pressed="true"] .theme-card-name {
+  color: #10162a;
+}
+
+/* HyDE wallpaper strip under the selected theme */
+.hyde-wallpapers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.hyde-wall {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #111;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+}
+.hyde-wall img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hyde-wall.is-active {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 1px;
+}
+.hyde-wall-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 9px 4px 3px;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+  font-size: 8.5px;
+  line-height: 1.15;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

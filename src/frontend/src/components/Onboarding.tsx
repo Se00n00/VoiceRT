@@ -1,14 +1,15 @@
 /**
  * First-run welcome tour shown over the app on desktop and mobile.
  *
- * Contract: controlled by app.tsx (open flag, theme/wallpaper, key state).
+ * Contract: controlled by app.tsx (open flag, mode/theme, HyDE catalog, key state).
  * Three steps: welcome, appearance, ready. No storage here; the caller
  * persists completion and reopens the tour from Settings.
  */
 import { For, Show, createEffect, createSignal } from "solid-js";
 import type { JSX } from "solid-js";
 import { Icon, type IconName } from "./Icon.js";
-import { THEMES, WALLPAPERS, type ThemeName, type WallpaperName } from "./ThemePanel.js";
+import { hydeThemeId, themeLabel, themePreviewBackground, type ModeName, type ThemeId } from "./ThemePanel.js";
+import type { HydeCatalog } from "../api/hyde.js";
 
 const STEP_COUNT = 3;
 
@@ -56,18 +57,17 @@ function WelcomeBoard(): JSX.Element {
 export function Onboarding(props: {
   mobile: boolean;
   hasKey: boolean;
-  theme: ThemeName;
-  wallpaper: WallpaperName;
-  onTheme: (theme: ThemeName) => void;
-  onWallpaper: (wallpaper: WallpaperName) => void;
+  mode: ModeName;
+  theme: ThemeId;
+  onTheme: (theme: ThemeId) => void;
+  hydeCatalog: HydeCatalog | null;
   onOpenSettings: () => void;
   onDone: () => void;
 }): JSX.Element {
   const [step, setStep] = createSignal(0);
   let bodyRef: HTMLDivElement | undefined;
 
-  const themeOption = () => THEMES.find((t) => t.id === props.theme) ?? THEMES[0]!;
-  const wallpaperOption = () => WALLPAPERS.find((w) => w.id === props.wallpaper) ?? WALLPAPERS[0]!;
+  const hydeThemes = () => props.hydeCatalog?.themes ?? [];
   const nextLabel = () => (step() === 0 ? "Show me around" : step() === 1 ? "Continue" : "Start chatting");
 
   /** Advance one step, finishing the tour after the last one. */
@@ -157,79 +157,68 @@ export function Onboarding(props: {
                 Choose a room you'll want to return to.
               </h2>
               <p class="onboarding-body mt-3">
-                Three themes, two backdrops. Change either anytime from the palette in the bottom
-                bar.
+                Pick Dither or any HyDE theme installed on this machine. Dark / Light mode is the
+                toggle in the bottom bar.
               </p>
 
-              <p class="mt-6 text-[10px] uppercase tracking-widest text-white/40">Theme</p>
-              <div class="mt-2 grid grid-cols-3 gap-2.5">
-                <For each={THEMES}>
-                  {(option) => (
-                    <button
-                      type="button"
-                      aria-pressed={props.theme === option.id}
-                      onClick={() => props.onTheme(option.id)}
-                      class={`group relative rounded-xl p-1 text-left ring-1 transition ${
-                        props.theme === option.id
-                          ? "bg-black/20 ring-2 ring-sky-400/80"
-                          : "ring-white/10 hover:bg-white/[0.04] hover:ring-white/25"
-                      }`}
-                    >
-                      <span
-                        class="block h-14 overflow-hidden rounded-lg ring-1 ring-black/40"
-                        style={{ background: option.preview }}
-                      />
-                      <span class="mt-1.5 flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] text-white/70">
+              <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  aria-pressed={props.theme === "dither"}
+                  onClick={() => props.onTheme("dither")}
+                  class={`group relative rounded-xl p-1 text-left ring-1 transition ${
+                    props.theme === "dither"
+                      ? "bg-black/20 ring-2 ring-sky-400/80"
+                      : "ring-white/10 hover:bg-white/[0.04] hover:ring-white/25"
+                  }`}
+                >
+                  <span
+                    class="block h-14 overflow-hidden rounded-lg bg-cover bg-center ring-1 ring-black/40"
+                    style={{ background: themePreviewBackground("dither", props.mode) }}
+                  />
+                  <span class="mt-1.5 flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] text-white/70">
+                    <span class={`h-1.5 w-1.5 rounded-full ${props.theme === "dither" ? "bg-sky-300" : "bg-white/25"}`} />
+                    <span class="truncate">Dither</span>
+                  </span>
+                  <Show when={props.theme === "dither"}>
+                    <span class="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-slate-950">
+                      <Icon name="check" class="h-2.5 w-2.5" />
+                    </span>
+                  </Show>
+                </button>
+                <For each={hydeThemes()}>
+                  {(entry) => {
+                    const id = hydeThemeId(entry.name);
+                    const on = () => props.theme === id;
+                    return (
+                      <button
+                        type="button"
+                        aria-pressed={on()}
+                        onClick={() => props.onTheme(id)}
+                        class={`group relative rounded-xl p-1 text-left ring-1 transition ${
+                          on()
+                            ? "bg-black/20 ring-2 ring-sky-400/80"
+                            : "ring-white/10 hover:bg-white/[0.04] hover:ring-white/25"
+                        }`}
+                      >
                         <span
-                          class={`h-1.5 w-1.5 rounded-full ${
-                            props.theme === option.id ? "bg-sky-300" : "bg-white/25"
-                          }`}
+                          class="block h-14 overflow-hidden rounded-lg bg-cover bg-center ring-1 ring-black/40"
+                          style={{
+                            background: themePreviewBackground(id, props.mode, props.hydeCatalog, entry.activeWallpaper),
+                          }}
                         />
-                        <span class="truncate">{option.label}</span>
-                      </span>
-                      <Show when={props.theme === option.id}>
-                        <span class="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-slate-950">
-                          <Icon name="check" class="h-2.5 w-2.5" />
+                        <span class="mt-1.5 flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] text-white/70">
+                          <span class={`h-1.5 w-1.5 rounded-full ${on() ? "bg-sky-300" : "bg-white/25"}`} />
+                          <span class="truncate">{entry.name}</span>
                         </span>
-                      </Show>
-                    </button>
-                  )}
-                </For>
-              </div>
-
-              <p class="mt-5 text-[10px] uppercase tracking-widest text-white/40">Wallpaper</p>
-              <div class="mt-2 grid grid-cols-2 gap-2.5">
-                <For each={WALLPAPERS}>
-                  {(option) => (
-                    <button
-                      type="button"
-                      aria-pressed={props.wallpaper === option.id}
-                      onClick={() => props.onWallpaper(option.id)}
-                      class={`group relative rounded-xl p-1 text-left ring-1 transition ${
-                        props.wallpaper === option.id
-                          ? "bg-black/20 ring-2 ring-sky-400/80"
-                          : "ring-white/10 hover:bg-white/[0.04] hover:ring-white/25"
-                      }`}
-                    >
-                      <span
-                        class="block h-11 overflow-hidden rounded-lg ring-1 ring-black/40"
-                        style={{ background: option.preview }}
-                      />
-                      <span class="mt-1.5 flex items-center gap-1.5 px-0.5 pb-0.5 text-[10px] text-white/70">
-                        <span
-                          class={`h-1.5 w-1.5 rounded-full ${
-                            props.wallpaper === option.id ? "bg-sky-300" : "bg-white/25"
-                          }`}
-                        />
-                        <span class="truncate">{option.label}</span>
-                      </span>
-                      <Show when={props.wallpaper === option.id}>
-                        <span class="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-slate-950">
-                          <Icon name="check" class="h-2.5 w-2.5" />
-                        </span>
-                      </Show>
-                    </button>
-                  )}
+                        <Show when={on()}>
+                          <span class="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-sky-400 text-slate-950">
+                            <Icon name="check" class="h-2.5 w-2.5" />
+                          </span>
+                        </Show>
+                      </button>
+                    );
+                  }}
                 </For>
               </div>
             </div>
@@ -243,25 +232,13 @@ export function Onboarding(props: {
                 Start with a question, a thought, or a half-formed idea.
               </p>
 
-              <div class="mt-5 grid grid-cols-2 gap-2.5">
-                <div class="rounded-xl bg-black/30 p-2.5 ring-1 ring-white/10">
-                  <span class="text-[9px] uppercase tracking-widest text-white/40">Theme</span>
-                  <span
-                    class="mt-1.5 block h-10 rounded-lg ring-1 ring-black/30"
-                    style={{ background: themeOption().preview }}
-                  />
-                  <span class="mt-1.5 block text-[11px] text-white/75">{themeOption().label}</span>
-                </div>
-                <div class="rounded-xl bg-black/30 p-2.5 ring-1 ring-white/10">
-                  <span class="text-[9px] uppercase tracking-widest text-white/40">Wallpaper</span>
-                  <span
-                    class="mt-1.5 block h-10 rounded-lg ring-1 ring-black/30"
-                    style={{ background: wallpaperOption().preview }}
-                  />
-                  <span class="mt-1.5 block text-[11px] text-white/75">
-                    {wallpaperOption().label}
-                  </span>
-                </div>
+              <div class="mt-5 rounded-xl bg-black/30 p-2.5 ring-1 ring-white/10">
+                <span class="text-[9px] uppercase tracking-widest text-white/40">Theme</span>
+                <span
+                  class="mt-1.5 block h-24 rounded-lg bg-cover bg-center ring-1 ring-black/30"
+                  style={{ background: themePreviewBackground(props.theme, props.mode, props.hydeCatalog) }}
+                />
+                <span class="mt-1.5 block text-[11px] text-white/75">{themeLabel(props.theme)}</span>
               </div>
 
               <ul class="mt-5 space-y-2.5 text-[11px] leading-relaxed text-white/55">

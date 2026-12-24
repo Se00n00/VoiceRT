@@ -17,10 +17,29 @@ export function BackPanel(props: {
   subtitle?: string;
   widthClass?: string;
   bodyMaxClass?: string;
+  bare?: boolean;
   onClose: () => void;
   children: JSX.Element;
 }): JSX.Element {
   const width = () => props.widthClass ?? "max-w-5xl";
+  if (props.bare) {
+    return (
+      <section class="bp bp-bare" aria-label={`${props.title} panel`}>
+        <button
+          type="button"
+          title="Close panel (Esc)"
+          aria-label="Close panel"
+          onClick={props.onClose}
+          class="bp-close bp-bare-close"
+        >
+          <Icon name="x" class="h-3.5 w-3.5" />
+        </button>
+        <div class={`thin-scroll overflow-y-auto ${props.bodyMaxClass ?? "max-h-[48vh]"}`}>
+          <div class={`bp-anim mx-auto px-4 pb-4 pt-3 ${width()}`}>{props.children}</div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section class="bp" aria-label={`${props.title} panel`}>
       <header class={`mx-auto flex items-center gap-3 px-4 pb-3 pt-3 ${width()}`}>
