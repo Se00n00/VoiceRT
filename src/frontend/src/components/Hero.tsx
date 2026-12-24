@@ -1,10 +1,10 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { EqBars, fmtClock } from "./EqBars.js";
 import { WarpOrb } from "./WarpOrb.js";
-import { ChainOfThoughtThread, type CotStepData } from "./chain-of-thought.js";
-import { CodeBlockView } from "./code-block.js";
+import { ChainOfThoughtThread, type CotRun } from "./chain-of-thought.js";
+import { Markdown } from "./markdown.js";
 
-export type Msg = { id: string; who: "you" | "agent" | "sys" | "err" | "cot"; text: string; steps?: CotStepData[] };
+export type Msg = { id: string; who: "you" | "agent" | "sys" | "err" | "cot"; text: string; run?: CotRun };
 
 export const COMMANDS: { name: string; hint: string }[] = [
   { name: "/new", hint: "start a fresh session" },
@@ -569,47 +569,7 @@ export function AskCard(props: {
   );
 }
 
-type RichPart = { kind: "text"; text: string } | { kind: "code"; language: string; code: string };
-
-/** Splits ```fenced``` code out of a bubble so generated code renders as blocks. */
-function splitRich(text: string): RichPart[] {
-  const parts: RichPart[] = [];
-  const re = /```(\w*)\n?([\s\S]*?)```/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) parts.push({ kind: "text", text: text.slice(last, m.index) });
-    parts.push({
-      kind: "code",
-      language: (m[1] || "text").toLowerCase(),
-      code: (m[2] ?? "").replace(/\n$/, ""),
-    });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
-  return parts.filter((p) => (p.kind === "text" ? p.text.length > 0 : true));
-}
-
-function RichText(props: { text: string }) {
-  const parts = splitRich(props.text);
-  return (
-    <>
-      <For each={parts}>
-        {(p) =>
-          p.kind === "code" ? (
-            <div class="mb-1 mt-2 first:mt-0">
-              <CodeBlockView language={p.language} code={p.code} />
-            </div>
-          ) : (
-            <p class="chat-text whitespace-pre-wrap break-words">{p.text}</p>
-          )
-        }
-      </For>
-    </>
-  );
-}
-
-export function Transcript(props: { msgs: Msg[] }) {
+export function Transcript(props: { msgs: Msg[]; liveCotId?: string | null; liveRun?: CotRun | null; onCancel?: () => void }) {
   // When a real conversation exists, the panel flattens the dither behind
   // it exactly like the mouse hover does.
   const hasChat = () => props.msgs.some((m) => m.who === "you" || m.who === "agent" || m.who === "cot");
@@ -650,7 +610,7 @@ export function Transcript(props: { msgs: Msg[] }) {
                       <div class="mb-0.5 flex items-center justify-between text-[10px] uppercase tracking-widest opacity-60">
                         <span>{m.who === "agent" ? "Agent" : m.who === "err" ? "Error" : "System"}</span>
                       </div>
-                      {m.who === "agent" ? <RichText text={m.text} /> : <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>}
+                      {m.who === "agent" ? <Markdown text={m.text} /> : <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>}
                     </div>
                   }
                 >
@@ -658,14 +618,18 @@ export function Transcript(props: { msgs: Msg[] }) {
                     <div class="mb-0.5 text-[10px] uppercase tracking-widest opacity-60">
                       <span>You</span>
                     </div>
-                    <RichText text={m.text} />
+                    <Markdown text={m.text} />
                   </div>
                 </Show>
               }
             >
-              <div id={`msg-${m.id}`}>
-                <ChainOfThoughtThread steps={m.steps ?? []} />
-              </div>
+              <Show when={m.id === props.liveCotId ? props.liveRun : m.run}>
+                {(run) => (
+                  <div id={`msg-${m.id}`}>
+                    <ChainOfThoughtThread run={run()} onStop={props.onCancel} />
+                  </div>
+                )}
+              </Show>
             </Show>
           )}
         </For>

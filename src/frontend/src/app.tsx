@@ -16,9 +16,10 @@ import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples
 import { SettingsPanel } from "./components/SettingsPanel.js";
 import { ThemePanel, type ThemeName, type WallpaperName } from "./components/ThemePanel.js";
 import { WarpOrb } from "./components/WarpOrb.js";
-import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
+import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, saveCot, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import { OpenCodeClient, OpenCodeStore, type OpenCodeMessage } from "./api/opencode.js";
-import type { CotStepData } from "./components/chain-of-thought.js";
+import { parseCotJson, type CotRun } from "./components/chain-of-thought.js";
+import { LiveRun } from "./components/live-run.js";
 import { createRecorder, recordSecs, type Recorder } from "./audio/webaudio.js";
 
 const uid = () => Math.random().toString(16).slice(2, 10);
@@ -620,12 +621,56 @@ export function App() {
   let localTurnSeq = 0;
   // Live harness stream: id of the agent bubble token pieces append to.
   const [streamId, setStreamId] = createSignal<string | null>(null);
+  // Live chain-of-thought card: placeholder message id + streamed run snapshot.
+  const [liveCotId, setLiveCotId] = createSignal<string | null>(null);
+  const [liveRun, setLiveRun] = createSignal<CotRun | null>(null);
+  let liveTracker: LiveRun | null = null;
+  let liveCotSid = "";
   let scrollQueued = false;
 
   function push(who: Msg["who"], text: string): string {
     const id = uid();
     setMsgs((m) => [...m, { id, who, text }]);
     return id;
+  }
+
+  /** Start the live chain-of-thought card right after the user's question. */
+  function beginLiveRun(text: string): void {
+    const id = uid();
+    setMsgs((ms) => [...ms, { id, who: "cot", text: "" }]);
+    setLiveCotId(id);
+    setLiveRun(null);
+    liveCotSid = sessionId();
+    liveTracker = new LiveRun(text);
+  }
+
+  /** Push a fresh run snapshot to the live card after a harness event. */
+  function publishLiveRun(): void {
+    if (!liveTracker || !liveTracker.hasContent()) return;
+    setLiveRun(liveTracker.snapshot());
+  }
+
+  /** Freeze the live card into a normal message, or drop an empty placeholder. */
+  function finishLiveRun(state: "done" | "stopped"): void {
+    const id = liveCotId();
+    const tracker = liveTracker;
+    liveTracker = null;
+    if (!id) {
+      setLiveRun(null);
+      return;
+    }
+    if (tracker && tracker.hasContent()) {
+      tracker.finish(state);
+      const snap = tracker.snapshot();
+      setMsgs((ms) => ms.map((m) => (m.id === id ? { ...m, run: snap } : m)));
+      const sid = liveCotSid || sessionId();
+      if (sid && sid !== SAMPLE_SID) void saveCot(sid, snap);
+    } else {
+      setMsgs((ms) => ms.filter((m) => m.id !== id));
+    }
+    setLiveRun(null);
+    setLiveCotId(null);
+    liveCotSid = "";
   }
 
   /** Instant scroll to the very bottom (past the end spacer). Smooth
@@ -704,14 +749,10 @@ export function App() {
       if (role === "user") out.push({ id: uid(), who: "you", text });
       else if (role === "assistant") out.push({ id: uid(), who: "agent", text });
       else if (role === "cot") {
-        try {
-          const steps = JSON.parse(text) as CotStepData[];
-          if (Array.isArray(steps) && steps.length > 0) {
-            out.push({ id: uid(), who: "cot", text: "", steps });
-            continue;
-          }
-        } catch {
-          /* not steps JSON — show as a system line */
+        const run = parseCotJson(text);
+        if (run) {
+          out.push({ id: uid(), who: "cot", text: "", run });
+          continue;
         }
         out.push({ id: uid(), who: "sys", text });
       } else out.push({ id: uid(), who: "sys", text });
@@ -723,8 +764,13 @@ export function App() {
     if (e.event === "thinking") {
       setPhase("thinking");
       if (typeof e.text === "string" && e.text.trim()) {
-        push("sys", e.text.slice(0, 400));
-        scrollLive();
+        if (liveTracker) {
+          liveTracker.thinking(e.text, !!e.append);
+          publishLiveRun();
+        } else {
+          push("sys", e.text.slice(0, 400));
+          scrollLive();
+        }
       }
     } else if (e.event === "token") {
       setPhase("streaming");
@@ -741,14 +787,35 @@ export function App() {
       scrollLive();
     } else if (e.event === "action") {
       const a = (e as { action: Record<string, unknown> }).action ?? {};
-      push("sys", `tool: ${String(a.op ?? a.tool ?? "run")} ${JSON.stringify(a).slice(0, 220)}`);
-      scrollLive();
+      if (liveTracker) {
+        liveTracker.action(a);
+        publishLiveRun();
+      } else {
+        push("sys", `tool: ${String(a.action ?? a.op ?? a.tool ?? "run")} ${JSON.stringify(a).slice(0, 220)}`);
+        scrollLive();
+      }
     } else if (e.event === "observation") {
-      push("sys", String((e as { observation: string }).observation).slice(0, 800));
-      scrollLive();
+      const observation = String((e as { observation: string }).observation ?? "");
+      if (liveTracker) {
+        liveTracker.observation(observation);
+        publishLiveRun();
+      } else {
+        push("sys", observation.slice(0, 800));
+        scrollLive();
+      }
+    } else if (e.event === "deny") {
+      const reason = String((e as { reason?: string }).reason ?? "blocked");
+      if (liveTracker) {
+        liveTracker.deny(reason);
+        publishLiveRun();
+      } else {
+        push("sys", `denied: ${reason}`);
+        scrollLive();
+      }
     } else if (e.event === "chat") {
       const reply = String((e as { reply: string }).reply ?? "");
       const sid = streamId();
+      finishLiveRun("done");
       setStreamId(null);
       if (sid && reply.trim()) {
         // The live bubble already holds the streamed draft — swap in the
@@ -763,6 +830,7 @@ export function App() {
     } else if (e.event === "summary") {
       // Summary re-sends the final chat reply for bookkeeping — never
       // render it, or every turn shows twice.
+      finishLiveRun("done");
       endStream();
       setPhase("idle");
       setBusy(false);
@@ -773,18 +841,21 @@ export function App() {
         touchRecent(sessionId(), t.trim());
       }
     } else if (e.event === "stuck") {
+      finishLiveRun("stopped");
       push("err", `stuck: ${String((e as { reason: string }).reason ?? "")}`);
       endStream();
       setBusy(false);
       setPhase("idle");
       scrollAfterPush();
     } else if (e.event === "error") {
+      finishLiveRun("stopped");
       push("err", String((e as { message: string }).message ?? "error"));
       endStream();
       setBusy(false);
       setPhase("idle");
       scrollAfterPush();
     } else if (e.event === "cancelled") {
+      finishLiveRun("stopped");
       push("sys", "turn cancelled");
       endStream();
       setBusy(false);
@@ -806,6 +877,7 @@ export function App() {
         }
       };
       sock.onClose = () => {
+        finishLiveRun("stopped");
         setPhase("idle");
         setBusy(false);
         setStreamId(null);
@@ -989,6 +1061,7 @@ export function App() {
     }
     const tagged = withDirectives(text);
     const qid = push("you", text);
+    beginLiveRun(text);
     setInput("");
     setBusy(true);
     setPhase("working");
@@ -1280,7 +1353,9 @@ export function App() {
       /* ignore */
     }
     touchRecent(sessionId(), sessionName());
-    if (restoredSid) void switchRecent(restoredSid);
+    // Defer history loading until after the first render pass, otherwise
+    // the initial Show/transcript effects swallow the restored messages.
+    if (restoredSid) window.setTimeout(() => void switchRecent(restoredSid), 0);
     window.addEventListener("wheel", noZoomWheel, { passive: false });
     window.addEventListener("keydown", noZoomKeys);
     window.addEventListener("keydown", onGlobalKeys);
@@ -1535,7 +1610,7 @@ export function App() {
 
             <Show when={showHistory()}>
               <div class="mx-auto mt-4 w-full px-6 pb-2 md:max-w-4xl md:px-0">
-                <Transcript msgs={chatMsgs()} />
+                <Transcript msgs={chatMsgs()} liveCotId={liveCotId()} liveRun={liveRun()} onCancel={stopTurn} />
               </div>
             </Show>
             <div aria-hidden="true" class="mx-auto w-full max-w-4xl px-6" style={{ height: "55vh" }} />

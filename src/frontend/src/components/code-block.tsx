@@ -58,7 +58,7 @@ export function CodeBlockView(props: { language?: string; filename?: string; cod
   }
 
   return (
-    <div class="overflow-hidden rounded-xl bg-[#0b0c0f] ring-1 ring-white/10">
+    <div class="code-block-view overflow-hidden rounded-xl bg-[#0b0c0f] ring-1 ring-white/10">
       <div class="flex items-center justify-between px-3 py-1.5">
         <span class="font-mono text-[10px] uppercase tracking-widest text-white/35">
           {props.language || "text"}

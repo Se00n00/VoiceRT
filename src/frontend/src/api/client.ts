@@ -1,10 +1,12 @@
 import { u8ToB64 } from "../audio/dsp.js";
+import type { CotRun } from "../components/chain-of-thought.js";
 
 // Bridge HTTP+WS client. The Tauri shell owns the bundled backend process;
 // the browser preview points at an already-running src.server on :8004.
 export type TurnEvent =
   | { event: "action"; action: Record<string, unknown>; ts?: number }
   | { event: "observation"; observation: string; ts?: number }
+  | { event: "deny"; reason: string; ts?: number }
   | { event: "route"; brain: string; kind: string; reason: string; forced: boolean; ts?: number }
   | { event: "chat"; reply: string; ts?: number }
   | { event: "thinking"; text: string; append?: boolean; ts?: number }
@@ -509,6 +511,21 @@ export async function fetchHistory(sid: string): Promise<{
 }> {
   const r = await apiFetch(`/term/history?sid=${encodeURIComponent(sid)}`);
   return json(r);
+}
+
+/** Persist one turn's chain-of-thought run alongside the session history. */
+export async function saveCot(sid: string, run: CotRun): Promise<boolean> {
+  if (!sid) return false;
+  try {
+    const r = await apiFetch(`/term/cot`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sid, run }),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchTitle(sid: string): Promise<string> {
