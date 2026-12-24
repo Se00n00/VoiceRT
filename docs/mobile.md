@@ -1,7 +1,7 @@
 # Mobile apps (iOS and Android), standalone chat, and optional QR pairing
 
 VoiceRT on Android and iOS works standalone: chat runs directly against the
-OpenCode API (OpenCode Go endpoint, default free model `subq-savant-1.4-free`)
+OpenCode API (OpenCode Go endpoint, default free model `subq-savant-1.5`)
 through a native Tauri command, with the key, model and conversation history
 stored on the device. Pairing over the same Wi-Fi with a PC is optional and
 unlocks voice mode, tools and local models. The phone does not bundle the
@@ -58,12 +58,12 @@ built from this machine, pass the key at build time (never commit it):
 
 ```bash
 cd src/frontend
-VITE_OPENCODE_API_KEY=oc_sk_... VITE_OPENCODE_MODEL=subq-savant-1.4-free npm run android:build -- --debug
+VITE_OPENCODE_API_KEY=oc_sk_... VITE_OPENCODE_MODEL=subq-savant-1.5 npm run android:build -- --debug
 ```
 
 Requests target the OpenCode Go endpoint
 (`https://opencode.ai/inference/go/openai/v1`) and send an
-`x-opencode-session` header, as OpenCode Go requires. `subq-savant-1.4-free`
+`x-opencode-session` header, as OpenCode Go requires. `subq-savant-1.5`
 is included with the provided key; other Go models need Go credits. The PC
 backend reads `OPENCODE_API_KEY` from the environment, OS keychain or its
 gitignored `.env`.

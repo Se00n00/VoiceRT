@@ -143,8 +143,8 @@ MODEL_PROFILES = {
     },
     "opencode": {
         "name": "opencode",
-        "label": "subq-savant-1.4-free",
-        "model": "subq-savant-1.4-free",
+        "label": "subq-savant-1.5",
+        "model": "subq-savant-1.5",
         "backend": "opencode",
         "desc": "OpenCode API via LangChain (auto-reads OpenCode login or key)",
         "ready": True,

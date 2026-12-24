@@ -29,9 +29,9 @@ const BASE_STORAGE = "voicert.opencode.baseUrl";
 const SUPPRESS_ENV_STORAGE = "voicert.opencode.noenv";
 
 export const DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
-export const DEFAULT_OPENCODE_MODEL = "subq-savant-1.4-free";
+export const DEFAULT_OPENCODE_MODEL = "subq-savant-1.5";
 export const OPENCODE_MODELS = [
-  "subq-savant-1.4-free",
+  "subq-savant-1.5",
   "deepseek-v4.1-flash",
   "glm-5.3",
   "glm-5.3-flash",
@@ -49,6 +49,7 @@ const LEGACY_MODELS = new Set([
   "nemotron-3.5-lightning-free",
   "iceman-free",
   "hy4-flash-free",
+  "subq-savant-1.4-free",
 ]);
 
 /** Generate one session id per app run; OpenCode Go requires the header. */

@@ -13,6 +13,7 @@ by VoiceAgent, eval instead of branching inline.
 
 import os
 import uuid
+from typing import Any
 
 from dotenv import load_dotenv, set_key
 from langchain_anthropic import ChatAnthropic
@@ -26,6 +27,25 @@ from src.models import integrations
 from src.setup import VoicertSetup
 
 __all__ = ["ChatModel"]
+
+
+class _OpenCodeChat(ChatOpenAI):
+    """ChatOpenAI that drops participant names rejected by OpenCode Go.
+
+    Named subagent agents stamp ``name`` on their messages; OpenCode Go
+    answers 400 "Responses cannot preserve named conversation participants".
+    """
+
+    def _get_request_payload(self, input_: Any, *, stop: list[str] | None = None, **kwargs: Any) -> dict:
+        """Build the chat payload with message-level ``name`` fields removed.
+
+        ..
+        """
+        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+        for message in payload.get("messages", []):
+            if isinstance(message, dict):
+                message.pop("name", None)
+        return payload
 
 
 class ChatModel:
@@ -44,7 +64,7 @@ class ChatModel:
     )
 
     DEFAULTS = {
-        "opencode": "subq-savant-1.4-free",
+        "opencode": "subq-savant-1.5",
         "github_copilot": "gpt-4o-mini",
         "groq": "openai/gpt-oss-120b",
         "gemini": "gemini-3.5-flash",
@@ -276,10 +296,12 @@ class ChatModel:
         return cls._OPENCODE_SESSION
 
     @staticmethod
-    def _openai_compat(model: str, key: str, base_url: str | None, headers: dict | None = None) -> object:
+    def _openai_compat(model: str, key: str, base_url: str | None, headers: dict | None = None,
+                       strip_names: bool = False) -> object:
         """Build ChatOpenAI for one OpenAI-compatible endpoint.
 
-        Never touches the network, only binds model/key/url.
+        Never touches the network, only binds model/key/url; ``strip_names``
+        swaps in the OpenCode payload sanitiser for named subagents.
         ..
         """
         kwargs: dict = {"model": str(model), "api_key": key, "temperature": 0.0}
@@ -287,7 +309,7 @@ class ChatModel:
             kwargs["base_url"] = str(base_url)
         if headers:
             kwargs["default_headers"] = dict(headers)
-        return ChatOpenAI(**kwargs)
+        return (_OpenCodeChat if strip_names else ChatOpenAI)(**kwargs)
 
     @classmethod
     def get(cls, backend: str, model: str = "", api_key: str = "", base_url: str = "") -> object:
@@ -305,7 +327,7 @@ class ChatModel:
                 key = cls._need_key("opencode", api_key, "OpenCode")
                 base = url or os.environ.get("OPENCODE_BASE_URL", "").strip() or cls.OPENCODE_BASE_URL
                 headers = {"x-opencode-session": cls._opencode_session()}
-                return cls._openai_compat(want or cls.default_model("opencode"), key, base, headers)
+                return cls._openai_compat(want or cls.default_model("opencode"), key, base, headers, strip_names=True)
             case "github_copilot":
                 raw = cls._need_key("github_copilot", api_key, "GitHub Copilot")
                 try:

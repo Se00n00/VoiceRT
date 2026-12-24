@@ -65,7 +65,7 @@ class LlmConfig(BaseModel):
     openrouter_api_key: str = "auto"
     deepseek_model: str = "deepseek-chat"
     deepseek_api_key: str = "auto"
-    opencode_model: str = "subq-savant-1.4-free"
+    opencode_model: str = "subq-savant-1.5"
     opencode_api_key: str = "auto"
     compat_model: str = ""
     compat_api_key: str = "auto"

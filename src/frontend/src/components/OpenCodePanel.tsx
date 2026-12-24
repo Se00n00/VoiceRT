@@ -148,8 +148,8 @@ export function OpenCodePanel(props: { onChange?: (config: OpenCodeConfig) => vo
       </div>
 
       <p class="text-[11px] leading-relaxed text-white/40">
-        Stored only on this device and sent directly to OpenCode Go. SubQ Savant 1.4 Free
-        (`subq-savant-1.4-free`) is included; paid models need Go credits.
+        Stored only on this device and sent directly to OpenCode Go. SubQ Savant 1.5
+        (`subq-savant-1.5`) is included; paid models need Go credits.
       </p>
       <Show when={note()}>
         <p class="text-[11px] text-emerald-200/80">{note()}</p>
