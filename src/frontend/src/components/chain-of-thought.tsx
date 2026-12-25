@@ -333,7 +333,7 @@ function LeadBlock(props: { run: AgentRun; index: number; state: RunState; open:
 }
 
 /** The multi-agent run card: header, foldable lead list, stats and controls. */
-export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRestart?: () => void }): JSX.Element {
+export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRestart?: () => void; collapseSignal?: number }): JSX.Element {
   const mountAt = Date.now();
   const [localState, setLocalState] = createSignal<RunState | null>(null);
   const [startedAt, setStartedAt] = createSignal<number | undefined>(props.data.startedAt);
@@ -465,6 +465,12 @@ export function MultiAgentRun(props: { data: CotRun; onStop?: () => void; onRest
     lastState = next;
   });
 
+  // A live run folds as soon as the agent starts speaking, while tools can
+  // still be marked running until the final chat event closes the turn.
+  createEffect(() => {
+    if (props.collapseSignal && props.collapseSignal > 0) setCollapsed(true);
+  });
+
   const stopRun = () => {
     setEndedAt(Date.now());
     setLocalState("stopped");
@@ -584,11 +590,12 @@ export function ChainOfThoughtThread(props: {
   steps?: CotStepData[];
   onStop?: () => void;
   onRestart?: () => void;
+  collapseSignal?: number;
 }): JSX.Element {
   const data = createMemo(() => props.run ?? (props.steps && props.steps.length > 0 ? runFromSteps(props.steps) : null));
   return (
     <Show when={data()}>
-      {(run) => <MultiAgentRun data={run()} onStop={props.onStop} onRestart={props.onRestart} />}
+      {(run) => <MultiAgentRun data={run()} onStop={props.onStop} onRestart={props.onRestart} collapseSignal={props.collapseSignal} />}
     </Show>
   );
 }

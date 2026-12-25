@@ -9,9 +9,25 @@ import json
 import os
 
 from src.agent.memory import _safe_sid
+from src.agent.title import derive_title
 from src.paths import VoicertPaths
 
 from ..state import get_agent
+
+
+def _first_user_title(messages: list) -> str:
+    """Derived title from the first user message in a stored transcript.
+
+    ..
+    """
+    if not isinstance(messages, list):
+        return ""
+    for item in messages:
+        if isinstance(item, dict) and str(item.get("role") or "") == "user":
+            title = derive_title(str(item.get("content") or ""))
+            if title:
+                return title
+    return ""
 
 
 def _sessions_base() -> str:
@@ -100,6 +116,14 @@ def title(sid: str) -> dict:
         name = get_agent().sessions.get_title(sid)
     except Exception:
         name = ""
+    if not str(name or "").strip():
+        try:
+            base = _sessions_base()
+            with open(os.path.join(base, _safe_sid(sid) + ".json"), "r", encoding="utf-8") as f:
+                payload = json.load(f)
+            name = _first_user_title(payload.get("messages", []))
+        except Exception:
+            pass
     return {"title": name or "", "session_id": sid}
 
 
@@ -149,9 +173,10 @@ def history(sid: str) -> dict:
                     "role": "cot",
                     "content": json.dumps(run, separators=(",", ":")),
                 })
+        title = str(payload.get("title", "") or "").strip() or _first_user_title(msgs)
         return {
             "session_id": str(payload.get("session_id", sid) or sid),
-            "title": str(payload.get("title", "") or ""),
+            "title": title,
             "messages": merged,
         }
     except Exception:

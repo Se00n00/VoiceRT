@@ -16,6 +16,7 @@ import ConceptSlide from "@/components/ConceptSlide";
 import DownloadSlide from "@/components/DownloadSlide";
 import OverviewSlide from "@/components/OverviewSlide";
 import ReelScenes from "@/components/ReelScenes";
+import ShowcaseSlide from "@/components/ShowcaseSlide";
 import SourceSlide from "@/components/SourceSlide";
 import type { Translate, TranslationKey } from "@/lib/i18n";
 import {
@@ -119,6 +120,7 @@ const STEP_KEYS: readonly TranslationKey[] = [
   "step.4",
   "step.5",
   "step.6",
+  "nav.showcase",
   "nav.download",
   "step.source"
 ];
@@ -329,6 +331,15 @@ export default function FeatureReel({ t }: FeatureReelProps): JSX.Element {
                 </p>
               </div>
             </div>
+          </div>
+
+          <div
+            className={`reel-phase reel-phase--showcase${activePhase === PHASE.showcase ? " is-active" : ""}`}
+            data-phase={PHASE.showcase}
+            aria-hidden={activePhase !== PHASE.showcase}
+            inert={activePhase !== PHASE.showcase}
+          >
+            <ShowcaseSlide t={t} />
           </div>
 
           <div

@@ -9,11 +9,12 @@ export const PHASE = {
   overview: 0,
   concept: 1,
   features: 2,
-  download: 2 + FEATURE_COUNT,
-  source: 3 + FEATURE_COUNT
+  showcase: 2 + FEATURE_COUNT,
+  download: 3 + FEATURE_COUNT,
+  source: 4 + FEATURE_COUNT
 } as const;
 
-export const PHASE_COUNT = 4 + FEATURE_COUNT;
+export const PHASE_COUNT = 5 + FEATURE_COUNT;
 
 /** Scroll the pinned reel to the middle of one phase. */
 export function scrollToPhase(index: number): void {

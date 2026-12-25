@@ -9,10 +9,13 @@ import { AskCard, Greeting, Transcript, suggestTypo, type AgentMode, type BrainM
 import { Icon, type IconName } from "./components/Icon.js";
 import { KbdCombo } from "./components/Kbd.js";
 import { MetricsPanel } from "./components/MetricsPanel.js";
+import { ModelSelector } from "./components/ModelSelector.js";
 import { Onboarding } from "./components/Onboarding.js";
+import { OpenCodePanel } from "./components/OpenCodePanel.js";
 import { ProjectBar, ProjectStore, type Project } from "./components/Projects.js";
 import { ReactVoiceMode } from "./components/ReactVoiceMode.js";
 import { SAMPLES, SAMPLE_CONVERSATION, SAMPLE_NAMES } from "./components/samples.js";
+import { suggestFollowUps } from "./components/suggestions.js";
 import { SettingsPanel } from "./components/SettingsPanel.js";
 import { ThemePanel, hydeThemeId, hydeThemeName, modeById, themeLabel, type ModeName, type ThemeId } from "./components/ThemePanel.js";
 import { contrastInk, fetchHydeCatalog, hexToRgb, hydeWallpaperUrl, type HydeCatalog } from "./api/hyde.js";
@@ -77,6 +80,13 @@ function loadOnboarded(): boolean {
   }
 }
 
+/** First user message -> compact single-line session title. */
+function autoSessionTitle(text: string): string {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "New session";
+  return clean.length <= 48 ? clean : `${clean.slice(0, 48).trimEnd()}…`;
+}
+
 function fmtDur(s: number): string {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
@@ -86,7 +96,7 @@ function fmtDur(s: number): string {
 }
 
 type Recent = { id: string; name: string; ts: number };
-type BackPanelId = "metrics" | "theme" | "pair" | "settings" | "connectors";
+type BackPanelId = "metrics" | "theme" | "pair" | "settings" | "models" | "connectors";
 type PanelConfig = {
   icon: IconName;
   title: string;
@@ -129,6 +139,14 @@ const PANEL_CONFIG: Record<BackPanelId, PanelConfig> = {
     widthClass: "max-w-5xl",
     bodyMaxClass: "max-h-[66vh]",
     outerMaxClass: "max-h-[72vh]",
+  },
+  models: {
+    icon: "layers",
+    title: "Models",
+    subtitle: "Provider and model for the next turn",
+    widthClass: "max-w-3xl",
+    bodyMaxClass: "max-h-[60vh]",
+    outerMaxClass: "max-h-[68vh]",
   },
   connectors: {
     icon: "plug",
@@ -217,6 +235,7 @@ export function App() {
   const [sessionName, setSessionName] = createSignal("New session");
   const [cwd, setCwd] = createSignal("/");
   const [msgs, setMsgs] = createSignal<Msg[]>([]);
+  const [followUps, setFollowUps] = createSignal<string[]>([]);
   // Composer text lives here so attachments and /dictate can insert into
   // the island's input from the outside.
   const [input, setInput] = createSignal("");
@@ -231,10 +250,13 @@ export function App() {
   const [modelChoices, setModelChoices] = createSignal<{ name: string; label: string; desc: string; backend: string; model: string }[]>([]);
   const standalone = () => mobile() && !bridgeOk();
   const effectiveModel = createMemo(() => (standalone() ? localModel() : modelCurrent()));
+  const currentModelInfo = createMemo(() => modelChoices().find((c) => c.name === effectiveModel()));
+  const providerName = () => (standalone() ? "OpenCode" : currentModelInfo()?.backend || "provider");
+  const currentModelName = () => currentModelInfo()?.label || currentModelInfo()?.model || effectiveModel();
   const [deepSearch, setDeepSearch] = createSignal(false);
   const [think, setThink] = createSignal(false);
   const [codeMode, setCodeMode] = createSignal(false);
-  const [autoMode, setAutoMode] = createSignal(false);
+  const [autoMode] = createSignal(false);
   const [agentMode, setAgentMode] = createSignal<AgentMode>("Agent");
   const [brain, setBrain] = createSignal<BrainMode>("voice");
   const [perf, setPerf] = createSignal<Perf>("Medium");
@@ -345,6 +367,12 @@ export function App() {
     setBackPanel((cur) => (cur === name ? null : name));
     if (name === "metrics") void refresh();
     if (name === "theme") void refreshHyde();
+  }
+
+  /** Starts a fresh conversation and closes the session dropdown. */
+  function newConversation(): void {
+    setConvOpen(false);
+    void sendText("/new");
   }
 
   /** Shell metadata for the currently open back panel (null when closed). */
@@ -579,6 +607,8 @@ export function App() {
 
   async function switchRecent(id: string): Promise<void> {
     setConvOpen(false);
+    followStream = true;
+    setFollowUps([]);
     if (id === sessionId() && msgs().length > 0) return;
     setSessionId(id);
     setMsgs([]);
@@ -702,7 +732,7 @@ export function App() {
     }
     if (mod && e.shiftKey && (e.key === "N" || e.key === "n")) {
       e.preventDefault();
-      void sendText("/new");
+      newConversation();
       return;
     }
     if (isTypingTarget()) return;
@@ -727,9 +757,12 @@ export function App() {
   // Live chain-of-thought card: placeholder message id + streamed run snapshot.
   const [liveCotId, setLiveCotId] = createSignal<string | null>(null);
   const [liveRun, setLiveRun] = createSignal<CotRun | null>(null);
+  const [liveSpeak, setLiveSpeak] = createSignal(0);
   let liveTracker: LiveRun | null = null;
   let liveCotSid = "";
+  let livePinnedOnce = false;
   let scrollQueued = false;
+  let followStream = true;
 
   function push(who: Msg["who"], text: string): string {
     const id = uid();
@@ -737,20 +770,63 @@ export function App() {
     return id;
   }
 
+  /** Most recent user utterance in the transcript. */
+  function lastUserText(): string {
+    const list = msgs();
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i]!.who === "you") return list[i]!.text;
+    }
+    return "";
+  }
+
   /** Start the live chain-of-thought card right after the user's question. */
   function beginLiveRun(text: string): void {
+    setFollowUps([]);
     const id = uid();
     setMsgs((ms) => [...ms, { id, who: "cot", text: "" }]);
     setLiveCotId(id);
     setLiveRun(null);
+    setLiveSpeak(0);
+    livePinnedOnce = false;
     liveCotSid = sessionId();
     liveTracker = new LiveRun(text);
+  }
+
+  /** True while the live run is executing and the agent has not started speaking. */
+  const livePinned = () =>
+    !!liveCotId() && liveRun()?.state === "running" && phase() !== "streaming";
+
+  /** Bring the newly visible executing chain-of-thought card to its sticky top slot once. */
+  function pinLiveCot(): void {
+    try {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          try {
+            const cont = document.getElementById("hero-scroll");
+            const live = cont?.querySelector<HTMLElement>('[data-live-cot="true"]');
+            if (!cont || !live) return;
+            const c = cont.getBoundingClientRect();
+            const r = live.getBoundingClientRect();
+            const delta = r.top - c.top - 52;
+            if (Math.abs(delta) > 2) cont.scrollTop += delta;
+          } catch {
+            /* ignore */
+          }
+        });
+      });
+    } catch {
+      /* ignore */
+    }
   }
 
   /** Push a fresh run snapshot to the live card after a harness event. */
   function publishLiveRun(): void {
     if (!liveTracker || !liveTracker.hasContent()) return;
     setLiveRun(liveTracker.snapshot());
+    if (!livePinnedOnce) {
+      livePinnedOnce = true;
+      pinLiveCot();
+    }
   }
 
   /** Freeze the live card into a normal message, or drop an empty placeholder. */
@@ -788,10 +864,26 @@ export function App() {
     }
   }
 
-  /** Scroll after Solid flushes the pushed message to the DOM. */
+  /** Follow the answer only while the reader is at the bottom of the chat. */
+  function syncFollowStream(): void {
+    try {
+      const el = document.getElementById("hero-scroll");
+      if (!el) return;
+      const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+      followStream = gap <= 56;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Scroll after Solid flushes the pushed message to the DOM while following. */
   function scrollAfterPush(): void {
     try {
-      requestAnimationFrame(() => requestAnimationFrame(scrollToEnd));
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (followStream) scrollToEnd();
+        }),
+      );
     } catch {
       /* ignore */
     }
@@ -799,12 +891,12 @@ export function App() {
 
   /** Throttled follow-scroll for the live token stream (one layout per frame). */
   function scrollLive(): void {
-    if (scrollQueued) return;
+    if (!followStream || scrollQueued) return;
     scrollQueued = true;
     try {
       requestAnimationFrame(() => {
         scrollQueued = false;
-        scrollToEnd();
+        if (followStream) scrollToEnd();
       });
     } catch {
       scrollQueued = false;
@@ -879,6 +971,7 @@ export function App() {
       setPhase("streaming");
       const piece = String((e as unknown as { piece?: unknown }).piece ?? "");
       if (!piece) return;
+      if (liveTracker && liveSpeak() === 0) setLiveSpeak(1);
       const sid = streamId();
       if (sid) {
         setMsgs((ms) => ms.map((m) => (m.id === sid ? { ...m, text: m.text + piece } : m)));
@@ -927,6 +1020,8 @@ export function App() {
       } else if (reply.trim()) {
         push("agent", reply);
       }
+      const finalText = reply.trim() || (sid ? msgs().find((m) => m.id === sid)?.text?.trim() ?? "" : "");
+      setFollowUps(suggestFollowUps(lastUserText(), finalText));
       setPhase("idle");
       setBusy(false);
       scrollAfterPush();
@@ -944,6 +1039,7 @@ export function App() {
         touchRecent(sessionId(), t.trim());
       }
     } else if (e.event === "stuck") {
+      setFollowUps([]);
       finishLiveRun("stopped");
       push("err", `stuck: ${String((e as { reason: string }).reason ?? "")}`);
       endStream();
@@ -951,6 +1047,7 @@ export function App() {
       setPhase("idle");
       scrollAfterPush();
     } else if (e.event === "error") {
+      setFollowUps([]);
       finishLiveRun("stopped");
       push("err", String((e as { message: string }).message ?? "error"));
       endStream();
@@ -958,6 +1055,7 @@ export function App() {
       setPhase("idle");
       scrollAfterPush();
     } else if (e.event === "cancelled") {
+      setFollowUps([]);
       finishLiveRun("stopped");
       push("sys", "turn cancelled");
       endStream();
@@ -1092,17 +1190,16 @@ export function App() {
 
   /** One standalone mobile turn through the device-local OpenCode API. */
   async function sendStandalone(text: string): Promise<void> {
+    followStream = true;
+    setFollowUps([]);
     const qid = push("you", text);
     setInput("");
     setBusy(true);
     setPhase("working");
-    if (sessionName() === "New session") {
-      const auto = text.replace(/\s+/g, " ").trim().slice(0, 42) || "New session";
-      setSessionName(auto);
-      touchRecent(sessionId(), auto);
-    } else {
-      touchRecent(sessionId(), sessionName());
+    if (sessionName() === "New session" || !sessionName().trim()) {
+      setSessionName(autoSessionTitle(text));
     }
+    touchRecent(sessionId(), sessionName());
     if (activeProject()) addCurrentToProject(activeProject()!);
     scrollToQuestion(qid);
     const history = msgs()
@@ -1125,11 +1222,14 @@ export function App() {
       const reply = await OpenCodeClient.chat(payload);
       if (seq !== localTurnSeq) return;
       if (reply.ok && reply.text.trim()) {
-        push("agent", reply.text.trim());
+        const answer = reply.text.trim();
+        push("agent", answer);
+        setFollowUps(suggestFollowUps(text, answer));
         setPhase("idle");
         scrollAfterPush();
       } else {
         push("err", `OpenCode: ${reply.error || "request failed"}`);
+        setFollowUps([]);
         setPhase("idle");
         scrollAfterPush();
       }
@@ -1137,6 +1237,7 @@ export function App() {
     } catch (err) {
       if (seq !== localTurnSeq) return;
       push("err", `OpenCode: ${err instanceof Error ? err.message : String(err)}`);
+      setFollowUps([]);
       setPhase("idle");
       scrollAfterPush();
     } finally {
@@ -1150,6 +1251,7 @@ export function App() {
   async function sendText(raw: string): Promise<void> {
     const text = raw.trim();
     if (!text || busy()) return;
+    followStream = true;
     if (text.startsWith("/")) {
       await runCommand(text);
       return;
@@ -1162,12 +1264,16 @@ export function App() {
       push("err", "backend is down — wait for it to start, or run `python -m src.server` in dev.");
       return;
     }
+    setFollowUps([]);
     const tagged = withDirectives(text);
     const qid = push("you", text);
     beginLiveRun(text);
     setInput("");
     setBusy(true);
     setPhase("working");
+    if (sessionName() === "New session" || !sessionName().trim()) {
+      setSessionName(autoSessionTitle(text));
+    }
     touchRecent(sessionId(), sessionName());
     if (activeProject()) addCurrentToProject(activeProject()!);
     // New question goes to the top: the previous turn scrolls out above it,
@@ -1206,17 +1312,6 @@ export function App() {
     return parts.length > 0 ? `${text} — ${parts.join("; ")}` : text;
   }
 
-  function toggleAuto(): void {
-    const next = !autoMode();
-    setAutoMode(next);
-    // Enabling Auto with a gate pending answers it immediately.
-    if (next && confirmAction()) {
-      sock.confirm(true);
-      setConfirmAction(null);
-      push("sys", "auto-confirmed pending action (Auto on)");
-    }
-  }
-
   async function attachFile(f: File): Promise<void> {
     try {
       const text = (await f.text()).slice(0, 4000);
@@ -1232,6 +1327,7 @@ export function App() {
     const arg = rest.join(" ").trim();
     setInput("");
     if (cmd === "/new") {
+      setFollowUps([]);
       const sid = newSessionId();
       setSessionId(sid);
       setSessionName("New session");
@@ -1239,8 +1335,8 @@ export function App() {
       setStreamId(null);
       touchRecent(sid, "New session");
       if (activeProject()) addCurrentToProject(activeProject()!);
-      push("sys", `fresh session ${sid}`);
     } else if (cmd === "/clear") {
+      setFollowUps([]);
       setMsgs([]);
       setStreamId(null);
       saveLocalHistory(sessionId(), sessionName(), []);
@@ -1592,11 +1688,8 @@ export function App() {
         <BottomDock
           notices={dockNotices()}
           permission={confirmAction()}
-          policy={bridgeOk() ? (legs()?.policy ?? null) : null}
-          autoMode={autoMode()}
           onAllow={() => answerConfirm(true)}
           onDeny={() => answerConfirm(false)}
-          onToggleAuto={toggleAuto}
         />
         <AskCard
           value={input()}
@@ -1611,8 +1704,6 @@ export function App() {
           onMicToggle={() => void startDictate()}
           onVoiceMode={() => void enterVoiceMode()}
           onRecCancel={cancelDictate}
-          autoMode={autoMode()}
-          onToggleAuto={toggleAuto}
           think={think()}
           deepSearch={deepSearch()}
           codeMode={codeMode()}
@@ -1623,12 +1714,16 @@ export function App() {
           onToggleHistory={() => setShowHistory((v) => !v)}
           agentMode={agentMode()}
           onAgentMode={setAgentMode}
+          compact={hasReal()}
           brainMode={brain()}
           onToggleBrain={() => void toggleBrain()}
           perf={perf()}
           onPerf={setPerf}
           models={modelChoices().map((c) => ({ name: c.name, label: c.label }))}
           modelCurrent={effectiveModel()}
+          providerLabel={providerName()}
+          modelLabel={currentModelName()}
+          onOpenModel={() => togglePanel("models")}
           onModelSelect={(name) => void sendText(`/model ${name}`)}
           onAttach={(f) => void attachFile(f)}
           onAttachUrl={attachUrl}
@@ -1665,7 +1760,12 @@ export function App() {
       style={hydeRootStyle()}
     >
       <div class="stage flex min-h-0 w-full flex-1 overflow-hidden rounded-none">
-        <section class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none ring-1 ring-black">
+        <section
+          class="hero relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-none ring-1 ring-black"
+          onClick={() => {
+            if (backPanel()) setBackPanel(null);
+          }}
+        >
         <Show when={theme() === "dither"}>
           <DitherBg scrollId="hero-scroll" light={mode() === "light"} />
         </Show>
@@ -1685,7 +1785,11 @@ export function App() {
           <div aria-hidden="true" data-erase="" data-erase-pad="0" data-erase-strength="3" class="pointer-events-none absolute inset-x-0 top-0 h-[200px]" />
         </Show>
 
-        <div id="hero-scroll" class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto">
+        <div
+          id="hero-scroll"
+          class="thin-scroll relative z-10 min-h-0 flex-1 overflow-y-auto"
+          onScroll={syncFollowStream}
+        >
           <Show when={!hasReal()}>
             <div class="mx-auto flex min-h-full w-full max-w-4xl flex-col justify-center px-4 py-5 sm:px-6 sm:py-8 sm:-translate-y-24">
               <Show when={!voiceMode()}>
@@ -1722,7 +1826,14 @@ export function App() {
 
             <Show when={showHistory()}>
               <div class="mx-auto mt-4 w-full px-6 pb-2 md:max-w-4xl md:px-0">
-                <Transcript msgs={chatMsgs()} liveCotId={liveCotId()} liveRun={liveRun()} onCancel={stopTurn} />
+                <Transcript
+                  msgs={chatMsgs()}
+                  liveCotId={liveCotId()}
+                  liveRun={liveRun()}
+                  liveCollapse={liveSpeak()}
+                  liveSticky={livePinned()}
+                  onCancel={stopTurn}
+                />
               </div>
             </Show>
             <div aria-hidden="true" class="mx-auto w-full max-w-4xl px-6" style={{ height: "55vh" }} />
@@ -1734,7 +1845,27 @@ export function App() {
         </Show>
 
         <Show when={hasReal() && !voiceMode()}>
-          <div class="relative z-10 shrink-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-3 md:mx-auto md:w-full md:max-w-4xl md:px-0">{composer()}</div>
+          <div class="relative z-10 shrink-0 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-3 md:mx-auto md:w-full md:max-w-4xl md:px-0">
+            <Show when={!busy() && recState() === null && followUps().length > 0}>
+              <div class="chat-suggestions" role="group" aria-label="Suggested next messages">
+                <For each={followUps()}>
+                  {(s) => (
+                    <button
+                      type="button"
+                      class="chat-suggestion"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void sendText(s);
+                      }}
+                    >
+                      {s}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+            {composer()}
+          </div>
         </Show>
 
         <Show when={voiceMode()}>
@@ -1744,11 +1875,8 @@ export function App() {
                 <BottomDock
                   notices={dockNotices()}
                   permission={confirmAction()}
-                  policy={null}
-                  autoMode={autoMode()}
                   onAllow={() => answerConfirm(true)}
                   onDeny={() => answerConfirm(false)}
-                  onToggleAuto={toggleAuto}
                 />
               </div>
             </Show>
@@ -1829,6 +1957,38 @@ export function App() {
                     onFeedback={(kind) => void openFeedback(kind)}
                   />
                 </Show>
+                <Show when={backPanel() === "models"}>
+                  <div class="bp-card p-4 sm:p-5">
+                    <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="bp-label">Active provider & model</p>
+                        <p class="mt-1 truncate font-mono text-sm text-white/90">
+                          {providerName()} · {currentModelName()}
+                        </p>
+                      </div>
+                      <p class="bp-caption">{standalone() ? "Standalone OpenCode" : "Click to select"}</p>
+                    </div>
+                    <Show
+                      when={!standalone()}
+                      fallback={
+                        <OpenCodePanel
+                          onChange={(cfg) => {
+                            setLocalModel(cfg.model);
+                            setLocalHasKey(!!cfg.apiKey.trim());
+                          }}
+                        />
+                      }
+                    >
+                      <ModelSelector
+                        current={effectiveModel()}
+                        onActivated={(name) => {
+                          setModelCurrent(name);
+                          saveModel(name);
+                        }}
+                      />
+                    </Show>
+                  </div>
+                </Show>
                 <Show when={backPanel() === "connectors"}>
                   <ConnectorsPanel enabled={connectors()} onToggle={toggleConnector} />
                 </Show>
@@ -1898,6 +2058,14 @@ export function App() {
               <WarpOrb />
             </button>
           </Show>
+          <button
+            title="New conversation"
+            aria-label="New conversation"
+            onClick={newConversation}
+            class="winbar-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200 hover:bg-white/10 hover:text-white sm:h-8 sm:w-8"
+          >
+            <Icon name="message-square-plus" />
+          </button>
           <div class="group relative flex shrink-0 items-center">
             <div class="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden max-w-64 whitespace-normal break-all rounded-xl bg-black/90 px-3 py-2 font-mono text-[11px] text-white/80 ring-1 ring-white/15 group-hover:block">
               {sessionId()}
@@ -1914,7 +2082,7 @@ export function App() {
               <div class="absolute bottom-full left-0 z-30 mb-2 w-64 max-w-[calc(100vw-16px)] overflow-hidden rounded-2xl bg-black/90 ring-1 ring-white/15 backdrop-blur">
                 <div class="flex items-center justify-between px-3 pb-1 pt-2.5">
                   <p class="text-[10px] uppercase tracking-widest text-white/40">Recent conversations</p>
-                  <button onClick={() => void sendText("/new")} class="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/20">
+                  <button onClick={newConversation} class="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/20">
                     + New
                   </button>
                 </div>

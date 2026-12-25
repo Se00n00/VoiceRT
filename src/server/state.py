@@ -413,10 +413,20 @@ async def _maybe_title(agent, sid, text, ws) -> None:
                     return
             except Exception:
                 pass
-        from src.agent.title import generate_title
+        from src.agent.title import derive_title
 
-        title, _reason = await generate_title(
-            getattr(agent, "llm", None), text)
+        first = str(text or "")
+        if sessions is not None:
+            try:
+                for item in sessions.history(sid) or []:
+                    if not isinstance(item, dict):
+                        continue
+                    if str(item.get("role") or "") == "user" and str(item.get("content") or "").strip():
+                        first = str(item.get("content"))
+                        break
+            except Exception:
+                pass
+        title = derive_title(first)
         if not title:
             return
         if sessions is not None:

@@ -219,7 +219,7 @@ function ActivityIcon() {
   );
 }
 
-type MenuId = "plus" | null;
+type MenuId = "plus" | "model" | null;
 
 // Ai02 input ported to Solid: tall card (textarea + dictation mic / voice
 // orb / square send row) with the + attachment menu. The blue orb enters
@@ -238,8 +238,6 @@ export function AskCard(props: {
   onMicToggle: () => void;
   onVoiceMode: () => void;
   onRecCancel: () => void;
-  autoMode: boolean;
-  onToggleAuto: () => void;
   think: boolean;
   deepSearch: boolean;
   codeMode: boolean;
@@ -250,12 +248,16 @@ export function AskCard(props: {
   onToggleHistory: () => void;
   agentMode: AgentMode;
   onAgentMode: (m: AgentMode) => void;
+  compact?: boolean;
   brainMode: BrainMode;
   onToggleBrain: () => void;
   perf: Perf;
   onPerf: (p: Perf) => void;
   models: { name: string; label: string }[];
   modelCurrent: string;
+  modelLabel?: string;
+  providerLabel?: string;
+  onOpenModel?: () => void;
   onModelSelect: (name: string) => void;
   onAttach: (f: File) => void;
   onAttachUrl: (url: string) => void;
@@ -275,10 +277,12 @@ export function AskCard(props: {
   function autoresize(): void {
     if (!taRef) return;
     taRef.style.height = "auto";
-    taRef.style.height = `${Math.min(taRef.scrollHeight, Math.floor(window.innerHeight * 0.25))}px`;
+    const cap = Math.floor(window.innerHeight * (props.compact ? 0.18 : 0.25));
+    taRef.style.height = `${Math.min(taRef.scrollHeight, cap)}px`;
   }
   createEffect(() => {
     props.value;
+    props.compact;
     autoresize();
   });
 
@@ -328,215 +332,342 @@ export function AskCard(props: {
   const canSend = () => props.value.trim().length > 0 && !props.busy;
   const hasText = () => props.value.trim().length > 0;
 
-  return (
-    <div class="w-full">
-      <div class="relative">
-        <div class="rounded-[20px] bg-black/25 p-1.5 backdrop-blur-lg">
-        <div
-          onClick={() => taRef?.focus()}
-          class="flex min-h-[120px] cursor-text flex-col rounded-2xl bg-black/70 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl"
-        >
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            class="hidden"
-            onChange={(e) => {
-              for (const f of Array.from(e.currentTarget.files ?? [])) props.onAttach(f);
-              e.currentTarget.value = "";
+  const providerText = () => (props.providerLabel || "").trim();
+  const modelText = () => (props.modelLabel || props.modelCurrent || "model").trim();
+
+  function plusButton() {
+    return (
+      <button
+        title="Add attachments"
+        aria-label="Add attachments"
+        onClick={(e) => {
+          e.stopPropagation();
+          toggleMenu("plus")();
+        }}
+        class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/10 text-white/55 transition hover:bg-white/10 hover:text-white"
+      >
+        <I d={P_PLUS} cls="h-4 w-4" />
+      </button>
+    );
+  }
+
+  function connectorsButton() {
+    return (
+      <button
+        type="button"
+        title="Connectors — pick the apps the agent can use"
+        aria-label="Open connectors panel"
+        onClick={(e) => {
+          e.stopPropagation();
+          props.onOpenConnectors();
+        }}
+        class="flex h-7 items-center gap-1.5 rounded-full border border-white/10 px-2.5 text-[11px] text-white/60 transition hover:bg-white/10 hover:text-white"
+      >
+        <I d={P_PLUG} cls="h-3.5 w-3.5" />
+        <span class="max-sm:hidden">Connectors</span>
+        <Show when={(props.connectorCount ?? 0) > 0}>
+          <span class="rounded-full bg-sky-400/20 px-1.5 font-mono text-[10px] text-sky-200">
+            {props.connectorCount}
+          </span>
+        </Show>
+      </button>
+    );
+  }
+
+  function modelPicker(compact: boolean) {
+    return (
+      <div class="flex h-8 min-w-0 shrink items-center rounded-full font-mono normal-case text-white/55">
+        <div class="flex min-w-0 flex-col items-start justify-center leading-none sm:flex-row sm:items-center">
+          <button
+            type="button"
+            title={`Provider ${providerText() || "default"} — open model panel`}
+            aria-label={`Provider ${providerText() || "default"} — open model panel`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenu(null);
+              props.onOpenModel?.();
             }}
-          />
+            class="flex h-[15px] max-w-[110px] shrink-0 items-center rounded-full px-1.5 text-[8px] uppercase tracking-wide text-white/40 transition hover:bg-white/10 hover:text-white sm:h-8 sm:max-w-[140px] sm:px-2 sm:text-[11px] sm:normal-case sm:tracking-normal"
+          >
+            <span class="truncate">{providerText() || "provider"}</span>
+          </button>
+          <span class="hidden text-white/25 sm:inline">·</span>
+          <button
+            type="button"
+            title={`Model ${modelText()} — select another`}
+            aria-label={`Select model. Current: ${modelText()}`}
+            aria-haspopup="listbox"
+            aria-expanded={menu() === "model"}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleMenu("model")();
+            }}
+            class="flex h-[16px] min-w-0 max-w-full items-center gap-0.5 rounded-full px-1.5 text-[10px] text-white/80 transition hover:bg-white/10 hover:text-white sm:h-8 sm:gap-1 sm:text-[11px]"
+          >
+            <span class="min-w-0 truncate">{modelText()}</span>
+            <svg
+              viewBox="0 0 20 20"
+              class={`h-2.5 w-2.5 shrink-0 opacity-60 transition-transform sm:h-3.5 sm:w-3.5 ${menu() === "model" ? "rotate-180" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d={P_CHEV} />
+            </svg>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-          <div class="relative max-h-[258px] flex-1 overflow-y-auto">
-            <textarea
-              ref={taRef}
-              value={props.value}
-              onInput={(e) => {
-                props.onInput(e.currentTarget.value);
-                autoresize();
-              }}
-              onKeyDown={onKey}
-              placeholder="Ask anything"
-              rows={1}
-              class="min-h-[48px] w-full resize-none whitespace-pre-wrap break-words border-0 bg-transparent p-3 text-[16px] text-white/90 shadow-none outline-none placeholder:text-white/30 focus-visible:ring-0"
-            />
-          </div>
-
-          <div class="flex min-h-[40px] items-center gap-2 p-2">
-            <div class="flex items-center gap-1">
-              <button
-                title="Add attachments"
-                aria-label="Add attachments"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleMenu("plus")();
-                }}
-                class="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-white/55 transition hover:bg-white/10 hover:text-white"
-              >
-                <I d={P_PLUS} cls="h-4 w-4" />
-              </button>
-              <Show
-                when={!props.standalone}
-                fallback={
-                  <span
-                    title={`Standalone OpenCode chat (${props.modelCurrent})`}
-                    class="flex h-7 items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 font-mono text-[11px] text-emerald-200/90 ring-1 ring-emerald-300/20"
-                  >
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    OpenCode
-                  </span>
-                }
-              >
-                <button
-                  title={props.brainMode === "voice" ? "Brain: voice agent (click for LLM harness)" : "Brain: LLM harness (click for voice agent)"}
-                  aria-label="Switch brain"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    props.onToggleBrain();
-                  }}
-                  class={`flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] ring-1 transition ${
-                    props.brainMode === "voice"
-                      ? "bg-white/10 text-white ring-white/20 hover:bg-white/15"
-                      : "bg-sky-400/15 text-sky-200 ring-sky-300/30 hover:bg-sky-400/25"
-                  }`}
-                >
-                  <Show when={props.brainMode === "voice"} fallback={<I d={P_BOLT} cls="h-3.5 w-3.5" />}>
-                    <I d={P_USER} cls="h-3.5 w-3.5" />
-                  </Show>
-                  {props.brainMode === "voice" ? "Voice" : "Harness"}
-                </button>
-              </Show>
+  function modelMenu() {
+    return (
+      <div
+        class="model-menu thin-scroll absolute bottom-full right-0 z-40 mb-2 max-h-64 w-64 overflow-y-auto rounded-2xl p-1.5"
+        role="listbox"
+        aria-label="Available models"
+      >
+        <p class="model-menu-label">Available models</p>
+        <Show
+          when={props.models.length > 0}
+          fallback={<p class="model-menu-empty">No models available</p>}
+        >
+          <For each={props.models}>
+            {(m) => (
               <button
                 type="button"
-                title="Connectors — pick the apps the agent can use"
-                aria-label="Open connectors panel"
+                role="option"
+                aria-selected={m.name === props.modelCurrent}
                 onClick={(e) => {
                   e.stopPropagation();
-                  props.onOpenConnectors();
+                  setMenu(null);
+                  props.onModelSelect(m.name);
                 }}
-                class="flex h-7 items-center gap-1.5 rounded-full border border-white/10 px-2.5 text-[11px] text-white/60 transition hover:bg-white/10 hover:text-white"
+                class={`model-option${m.name === props.modelCurrent ? " is-active" : ""}`}
               >
-                <I d={P_PLUG} cls="h-3.5 w-3.5" />
-                <span class="max-sm:hidden">Connectors</span>
-                <Show when={(props.connectorCount ?? 0) > 0}>
-                  <span class="rounded-full bg-sky-400/20 px-1.5 font-mono text-[10px] text-sky-200">
-                    {props.connectorCount}
-                  </span>
+                <span class="model-option-copy">
+                  <span class="model-option-label">{m.label || m.name}</span>
+                  <span class="model-option-name">{m.name}</span>
+                </span>
+                <Show when={m.name === props.modelCurrent}>
+                  <span class="model-option-tag">active</span>
                 </Show>
               </button>
-            </div>
+            )}
+          </For>
+        </Show>
+      </div>
+    );
+  }
 
-            <div class="ml-auto flex items-center gap-1.5">
-              <Show when={props.recording}>
-                <span class="mr-1 font-mono text-[11px] text-white/50">{fmtTime(props.recSecs)}</span>
-                <div class="flex h-4 w-32 items-center justify-center gap-0.5 overflow-hidden sm:w-48">
-                  <For each={props.recLevels}>
-                    {(l) => (
-                      <div
-                        class="w-0.5 shrink-0 rounded-full bg-white/50 transition-all duration-150"
-                        style={{ height: `${Math.round(Math.max(8, Math.min(1, l ?? 0)) * 100)}%` }}
-                      />
-                    )}
-                  </For>
-                </div>
-              </Show>
-              <Show
-                when={props.recording}
-                fallback={
-                  <Show
-                    when={props.busy}
-                    fallback={
-                  <>
-                    <Show when={props.voiceEnabled !== false}>
-                      <button
-                        title="Dictation (T)"
-                        aria-label="Dictation"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          props.onMicToggle();
-                        }}
-                        class="flex h-7 w-7 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white"
-                      >
-                        <MicIcon />
-                      </button>
-                    </Show>
-                    <Show when={hasText() || props.voiceEnabled === false}>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          props.onSubmit();
-                        }}
-                        disabled={!canSend()}
-                        title="Send"
-                        aria-label="Send"
-                        class="flex h-8 w-8 items-center justify-center rounded-[10px] bg-white text-black transition hover:bg-white/85 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d={P_SEND} />
-                        </svg>
-                      </button>
-                    </Show>
-                    <Show when={!hasText() && props.voiceEnabled !== false && props.brainMode === "voice"}>
-                      <button
-                        title="Voice mode"
-                        aria-label="Voice mode"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          props.onVoiceMode();
-                        }}
-                        class="voice-blob relative flex h-8 w-8 items-center justify-center overflow-hidden text-white transition active:scale-[0.96]"
-                      >
-                        <WarpOrb />
-                        <span class="relative drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
-                          <svg viewBox="0 0 20 20" class="h-5 w-5" fill="currentColor" aria-hidden="true">
-                            <rect x="3.5" y="8" width="2.4" height="4" rx="1.2" />
-                            <rect x="7.3" y="4.5" width="2.4" height="11" rx="1.2" />
-                            <rect x="11.1" y="7" width="2.4" height="6" rx="1.2" />
-                            <rect x="14.9" y="9.5" width="2.4" height="4" rx="1.2" />
-                          </svg>
-                        </span>
-                      </button>
-                    </Show>
-                  </>
-                    }
-                  >
+  function actionButtons(compact: boolean) {
+    return (
+      <>
+        <Show when={props.recording}>
+          <span class="mr-1 font-mono text-[11px] text-white/50">{fmtTime(props.recSecs)}</span>
+          <div class={`flex h-4 items-center justify-center gap-0.5 overflow-hidden ${compact ? "w-16" : "w-32 sm:w-48"}`}>
+            <For each={props.recLevels}>
+              {(l) => (
+                <div
+                  class="w-0.5 shrink-0 rounded-full bg-white/50 transition-all duration-150"
+                  style={{ height: `${Math.round(Math.max(8, Math.min(1, l ?? 0)) * 100)}%` }}
+                />
+              )}
+            </For>
+          </div>
+        </Show>
+        <Show
+          when={props.recording}
+          fallback={
+            <Show
+              when={props.busy}
+              fallback={
+                <>
+                  <Show when={props.voiceEnabled !== false}>
+                    <button
+                      title="Dictation (T)"
+                      aria-label="Dictation"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.onMicToggle();
+                      }}
+                      class={`flex shrink-0 items-center justify-center rounded-full text-white/55 transition hover:bg-white/10 hover:text-white ${
+                        compact ? "h-8 w-8" : "h-7 w-7"
+                      }`}
+                    >
+                      <MicIcon />
+                    </button>
+                  </Show>
+                  <Show when={hasText() || props.voiceEnabled === false}>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        props.onStop();
+                        props.onSubmit();
                       }}
-                      title="Stop the running turn"
-                      aria-label="Stop the running turn"
-                      class="flex h-8 items-center gap-2 rounded-[10px] bg-red-500/90 px-3 text-sm font-semibold text-white transition hover:bg-red-500 active:scale-[0.96]"
+                      disabled={!canSend()}
+                      title="Send"
+                      aria-label="Send"
+                      class={`sendbtn flex h-8 w-8 shrink-0 items-center justify-center bg-white text-black transition hover:bg-white/85 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40 ${
+                        compact ? "rounded-full" : "rounded-[10px]"
+                      }`}
                     >
-                      <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
-                        <path d={P_STOP} />
+                      <svg viewBox="0 0 20 20" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d={P_SEND} />
                       </svg>
-                      Stop
                     </button>
                   </Show>
-                }
+                  <Show when={!hasText() && props.voiceEnabled !== false && props.brainMode === "voice"}>
+                    <button
+                      title="Voice mode"
+                      aria-label="Voice mode"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        props.onVoiceMode();
+                      }}
+                      class="voice-blob relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full text-white transition active:scale-[0.96]"
+                    >
+                      <WarpOrb />
+                      <span class="relative drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]">
+                        <svg viewBox="0 0 20 20" class="h-5 w-5" fill="currentColor" aria-hidden="true">
+                          <rect x="3.5" y="8" width="2.4" height="4" rx="1.2" />
+                          <rect x="7.3" y="4.5" width="2.4" height="11" rx="1.2" />
+                          <rect x="11.1" y="7" width="2.4" height="6" rx="1.2" />
+                          <rect x="14.9" y="9.5" width="2.4" height="4" rx="1.2" />
+                        </svg>
+                      </span>
+                    </button>
+                  </Show>
+                </>
+              }
+            >
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  props.onStop();
+                }}
+                title="Stop the running turn"
+                aria-label="Stop the running turn"
+                class={`flex h-8 shrink-0 items-center gap-2 bg-red-500/90 px-3 text-sm font-semibold text-white transition hover:bg-red-500 active:scale-[0.96] ${
+                  compact ? "rounded-full" : "rounded-[10px]"
+                }`}
               >
-                <Show when={props.voiceEnabled !== false}>
-                  <button
-                    title="Stop and dictate"
-                    aria-label="Stop and dictate"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      props.onMicToggle();
+                <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
+                  <path d={P_STOP} />
+                </svg>
+                <span class={compact ? "max-sm:hidden" : ""}>Stop</span>
+              </button>
+            </Show>
+          }
+        >
+          <Show when={props.voiceEnabled !== false}>
+            <button
+              title="Stop and dictate"
+              aria-label="Stop and dictate"
+              onClick={(e) => {
+                e.stopPropagation();
+                props.onMicToggle();
+              }}
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500/90 text-white transition hover:bg-red-500"
+            >
+              <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor">
+                <rect x="5" y="5" width="10" height="10" rx="2" />
+              </svg>
+            </button>
+          </Show>
+        </Show>
+      </>
+    );
+  }
+
+  return (
+    <div class="w-full">
+      <div class="relative">
+        <div class={`rounded-[24px] bg-black/25 backdrop-blur-lg ${props.compact ? "p-1" : "p-1.5"}`}>
+          <Show
+            when={props.compact}
+            fallback={
+              <div
+                onClick={() => taRef?.focus()}
+                class="flex min-h-[120px] cursor-text flex-col rounded-2xl bg-black/70 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl"
+              >
+                <input
+                  ref={fileRef}
+                  type="file"
+                  multiple
+                  class="hidden"
+                  onChange={(e) => {
+                    for (const f of Array.from(e.currentTarget.files ?? [])) props.onAttach(f);
+                    e.currentTarget.value = "";
+                  }}
+                />
+                <div class="relative max-h-[258px] flex-1 overflow-y-auto">
+                  <textarea
+                    ref={taRef}
+                    value={props.value}
+                    onInput={(e) => {
+                      props.onInput(e.currentTarget.value);
+                      autoresize();
                     }}
-                    class="flex h-7 w-7 items-center justify-center rounded-full bg-red-500/90 text-white transition hover:bg-red-500"
-                  >
-                    <svg viewBox="0 0 20 20" class="h-3.5 w-3.5" fill="currentColor">
-                      <rect x="5" y="5" width="10" height="10" rx="2" />
-                    </svg>
-                  </button>
-                </Show>
-              </Show>
+                    onKeyDown={onKey}
+                    placeholder="Ask, build, research anything"
+                    rows={1}
+                    class="min-h-[48px] w-full resize-none whitespace-pre-wrap break-words border-0 bg-transparent p-3 text-[16px] text-white/90 shadow-none outline-none placeholder:text-white/30 focus-visible:ring-0"
+                  />
+                </div>
+                <div class="flex min-h-[40px] items-center gap-2 p-2">
+                  <div class="flex items-center gap-1">
+                    {plusButton()}
+                    {connectorsButton()}
+                  </div>
+                  <div class="ml-auto flex min-w-0 items-center gap-1.5">
+                    {modelPicker(false)}
+                    {actionButtons(false)}
+                  </div>
+                </div>
+              </div>
+            }
+          >
+            <div
+              onClick={() => taRef?.focus()}
+              class="flex min-h-[46px] cursor-text items-center gap-1.5 rounded-full bg-black/70 px-1.5 py-1 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl"
+            >
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                class="hidden"
+                onChange={(e) => {
+                  for (const f of Array.from(e.currentTarget.files ?? [])) props.onAttach(f);
+                  e.currentTarget.value = "";
+                }}
+              />
+              {plusButton()}
+              <textarea
+                ref={taRef}
+                value={props.value}
+                onInput={(e) => {
+                  props.onInput(e.currentTarget.value);
+                  autoresize();
+                }}
+                onKeyDown={onKey}
+                placeholder="Ask, build, research anything"
+                rows={1}
+                class="max-h-[160px] min-h-[34px] min-w-[64px] flex-1 resize-none whitespace-pre-wrap break-words border-0 bg-transparent px-1.5 py-1.5 text-[15px] leading-[22px] text-white/90 shadow-none outline-none placeholder:text-white/30 focus-visible:ring-0"
+              />
+              <div class="flex min-w-0 shrink items-center gap-1">
+                {modelPicker(true)}
+                {actionButtons(true)}
+              </div>
             </div>
-          </div>
+          </Show>
         </div>
-        </div>
+
+        <Show when={menu() === "model"}>
+          {modelMenu()}
+        </Show>
 
         <Show when={menu() === "plus"}>
           <div class="absolute bottom-full left-0 z-40 mb-2 w-56 overflow-hidden rounded-2xl bg-[#22232a] p-1.5 shadow-2xl ring-1 ring-white/15">
@@ -569,15 +700,22 @@ export function AskCard(props: {
   );
 }
 
-export function Transcript(props: { msgs: Msg[]; liveCotId?: string | null; liveRun?: CotRun | null; onCancel?: () => void }) {
+export function Transcript(props: {
+  msgs: Msg[];
+  liveCotId?: string | null;
+  liveRun?: CotRun | null;
+  liveCollapse?: number;
+  liveSticky?: boolean;
+  onCancel?: () => void;
+}) {
   // When a real conversation exists, the panel flattens the dither behind
   // it exactly like the mouse hover does.
   const hasChat = () => props.msgs.some((m) => m.who === "you" || m.who === "agent" || m.who === "cot");
   return (
-    <div class="relative" data-erase={hasChat() ? "" : undefined}>
+    <div class="transcript-root relative" classList={{ "has-live-tail": !!props.liveSticky }} data-erase={hasChat() ? "" : undefined}>
       <div
         aria-hidden="true"
-        class="absolute -inset-4 rounded-[28px] bg-black/20 backdrop-blur-md"
+        class="transcript-bg absolute -inset-4 rounded-[28px] bg-black/20 backdrop-blur-md"
         style={{
           "mask-image":
             "linear-gradient(to right, transparent, black 32px, black calc(100% - 32px), transparent), linear-gradient(to bottom, transparent, black 32px, black calc(100% - 32px), transparent)",
@@ -614,7 +752,7 @@ export function Transcript(props: { msgs: Msg[]; liveCotId?: string | null; live
                     </div>
                   }
                 >
-                  <div id={`msg-${m.id}`} class="bub-you rounded-2xl bg-[#1b1c22]/70 px-4 py-3 text-sm text-white shadow-lg ring-1 ring-white/15 backdrop-blur-xl">
+                  <div id={`msg-${m.id}`} class="bub-you rounded-2xl bg-[#1b1c22]/70 px-4 py-3 text-sm text-white backdrop-blur-xl">
                     <div class="mb-0.5 text-[10px] uppercase tracking-widest opacity-60">
                       <span>You</span>
                     </div>
@@ -625,14 +763,25 @@ export function Transcript(props: { msgs: Msg[]; liveCotId?: string | null; live
             >
               <Show when={m.id === props.liveCotId ? props.liveRun : m.run}>
                 {(run) => (
-                  <div id={`msg-${m.id}`}>
-                    <ChainOfThoughtThread run={run()} onStop={props.onCancel} />
+                  <div
+                    id={`msg-${m.id}`}
+                    classList={{ "cot-live-sticky": !!(m.id === props.liveCotId && props.liveSticky) }}
+                    data-live-cot={m.id === props.liveCotId && props.liveSticky ? "true" : undefined}
+                  >
+                    <ChainOfThoughtThread
+                      run={run()}
+                      onStop={props.onCancel}
+                      collapseSignal={m.id === props.liveCotId ? props.liveCollapse : undefined}
+                    />
                   </div>
                 )}
               </Show>
             </Show>
           )}
         </For>
+        <Show when={props.liveSticky}>
+          <div class="cot-live-tail" aria-hidden="true" />
+        </Show>
       </div>
       </div>
     </div>

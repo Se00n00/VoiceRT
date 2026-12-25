@@ -32,7 +32,7 @@ from src.agent.prompts.title import (  # noqa: F401  (single home, re-exported)
 )
 
 __all__ = ["TITLE_SYSTEM", "TITLE_MAX_TOKENS", "title_messages",
-           "parse_title", "generate_title"]
+           "parse_title", "derive_title", "generate_title"]
 
 _WORD_RE = re.compile(r"[0-9A-Za-zÀ-ɏ][0-9A-Za-zÀ-ɏ'+.#-]*")
 
@@ -62,6 +62,21 @@ def title_messages(text: str) -> list:
     msgs.append({"role": "user",
                  "content": str(text or "").strip()[:600]})
     return msgs
+
+
+def derive_title(text: str, max_chars: int = 48) -> str:
+    """Short single-line session name from the opening user message.
+
+    Used directly for cloud/local legs that do not expose a cheap title call:
+    it is immediate, deterministic and never empty for a real utterance.
+    ..
+    """
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not clean:
+        return ""
+    if len(clean) <= max_chars:
+        return clean
+    return clean[:max_chars].rstrip() + "…"
 
 
 def parse_title(raw: str, max_words: int = 2, max_chars: int = 40) -> str | None:

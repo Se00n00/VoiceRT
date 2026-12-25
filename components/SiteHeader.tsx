@@ -126,6 +126,7 @@ export default function SiteHeader({
       <nav className="site-nav" aria-label={t("nav.primaryAria")}>
         <a href="#concept" onClick={handleNavigate(PHASE.concept)}>{t("nav.concept")}</a>
         <a href="#reel" onClick={handleNavigate(PHASE.features)}>{t("nav.reel")}</a>
+        <a href="#showcase" onClick={handleNavigate(PHASE.showcase)}>{t("nav.showcase")}</a>
         <a href="#download" onClick={handleNavigate(PHASE.download)}>{t("nav.download")}</a>
       </nav>
 
