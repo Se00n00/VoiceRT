@@ -23,6 +23,8 @@ import { WarpOrb } from "./components/WarpOrb.js";
 import { TurnSocket, fetchHistory, fetchTitle, getAPI, getBrain, getMetrics, getModel, getToken, isMobile, saveCot, setAPI, stt, switchBrain, switchModel, type Legs, type Metrics, type TurnEvent } from "./api/client.js";
 import { OpenCodeClient, OpenCodeStore, type OpenCodeMessage } from "./api/opencode.js";
 import { parseCotJson, type CotRun } from "./components/chain-of-thought.js";
+import { attachmentBlock, invalidateFileMeta, parseAttachmentBlock } from "./components/artifacts.js";
+import { uploadAttachment, type AttachmentRef } from "./api/files.js";
 import { LiveRun } from "./components/live-run.js";
 import { createRecorder, recordSecs, type Recorder } from "./audio/webaudio.js";
 
@@ -200,8 +202,11 @@ function saveLocalHistory(sid: string, title: string, msgs: Msg[]): void {
   if (!sid || sid === SAMPLE_SID) return;
   try {
     const messages = msgs
-      .filter((m) => (m.who === "you" || m.who === "agent") && m.text.trim())
-      .map((m) => ({ role: m.who === "you" ? "user" : "assistant", content: m.text }));
+      .filter((m) => (m.who === "you" || m.who === "agent") && (m.text.trim() || (m.attachments?.length ?? 0) > 0))
+      .map((m) => ({
+        role: m.who === "you" ? "user" : "assistant",
+        content: m.who === "you" ? attachmentBlock(m.text, m.attachments ?? []) : m.text,
+      }));
     if (messages.length === 0) {
       localStorage.removeItem(`lumo.history.${sid}`);
       return;
@@ -239,6 +244,7 @@ export function App() {
   // Composer text lives here so attachments and /dictate can insert into
   // the island's input from the outside.
   const [input, setInput] = createSignal("");
+  const [attachments, setAttachments] = createSignal<AttachmentRef[]>([]);
   const [busy, setBusy] = createSignal(false);
   const [phase, setPhase] = createSignal("idle");
   const [confirmAction, setConfirmAction] = createSignal<Record<string, unknown> | null>(null);
@@ -612,6 +618,7 @@ export function App() {
     if (id === sessionId() && msgs().length > 0) return;
     setSessionId(id);
     setMsgs([]);
+    setAttachments([]);
     setStreamId(null);
     setBusy(false);
     setConfirmAction(null);
@@ -764,9 +771,10 @@ export function App() {
   let scrollQueued = false;
   let followStream = true;
 
-  function push(who: Msg["who"], text: string): string {
+  function push(who: Msg["who"], text: string, attachments?: AttachmentRef[]): string {
     const id = uid();
-    setMsgs((m) => [...m, { id, who, text }]);
+    const item: Msg = attachments && attachments.length > 0 ? { id, who, text, attachments } : { id, who, text };
+    setMsgs((m) => [...m, item]);
     return id;
   }
 
@@ -941,8 +949,15 @@ export function App() {
       const text = String(m?.content ?? "");
       if (!text.trim()) continue;
       const role = String(m?.role ?? "");
-      if (role === "user") out.push({ id: uid(), who: "you", text });
-      else if (role === "assistant") out.push({ id: uid(), who: "agent", text });
+      if (role === "user") {
+        const parsed = parseAttachmentBlock(text);
+        out.push({
+          id: uid(),
+          who: "you",
+          text: parsed.text,
+          ...(parsed.attachments.length > 0 ? { attachments: parsed.attachments } : {}),
+        });
+      } else if (role === "assistant") out.push({ id: uid(), who: "agent", text });
       else if (role === "cot") {
         const run = parseCotJson(text);
         if (run) {
@@ -1009,6 +1024,7 @@ export function App() {
         scrollLive();
       }
     } else if (e.event === "chat") {
+      invalidateFileMeta();
       const reply = String((e as { reply: string }).reply ?? "");
       const sid = streamId();
       finishLiveRun("done");
@@ -1250,7 +1266,8 @@ export function App() {
 
   async function sendText(raw: string): Promise<void> {
     const text = raw.trim();
-    if (!text || busy()) return;
+    const attached = attachments();
+    if ((!text && attached.length === 0) || busy()) return;
     followStream = true;
     if (text.startsWith("/")) {
       await runCommand(text);
@@ -1265,14 +1282,16 @@ export function App() {
       return;
     }
     setFollowUps([]);
-    const tagged = withDirectives(text);
-    const qid = push("you", text);
-    beginLiveRun(text);
+    const outgoing = attachmentBlock(text, attached);
+    const tagged = withDirectives(outgoing);
+    const qid = push("you", text, attached);
+    beginLiveRun(outgoing);
     setInput("");
+    setAttachments([]);
     setBusy(true);
     setPhase("working");
     if (sessionName() === "New session" || !sessionName().trim()) {
-      setSessionName(autoSessionTitle(text));
+      setSessionName(autoSessionTitle(text || attached[0]?.name || "New session"));
     }
     touchRecent(sessionId(), sessionName());
     if (activeProject()) addCurrentToProject(activeProject()!);
@@ -1313,12 +1332,36 @@ export function App() {
   }
 
   async function attachFile(f: File): Promise<void> {
+    if (!standalone() && getAPI()) {
+      const ref = await uploadAttachment(f, sessionId());
+      if (ref) {
+        setAttachments((list) => [...list, ref]);
+        return;
+      }
+      push("err", `could not upload ${f.name}`);
+      return;
+    }
     try {
       const text = (await f.text()).slice(0, 4000);
       setInput((v) => `${v}${v.trim() ? "\n\n" : ""}[file: ${f.name}]\n${text}`);
       push("sys", `attached ${f.name} (${Math.min(f.size, 4000)} chars into composer)`);
     } catch {
       push("err", `could not read ${f.name}`);
+    }
+  }
+
+  function removeAttachment(id: string): void {
+    setAttachments((list) => list.filter((a) => a.id !== id));
+  }
+
+  function editPath(path: string): void {
+    setInput(`Edit ${path}: `);
+    try {
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLTextAreaElement>('textarea[placeholder="Ask, build, research anything"]')?.focus(),
+      );
+    } catch {
+      /* focus optional */
     }
   }
 
@@ -1332,12 +1375,14 @@ export function App() {
       setSessionId(sid);
       setSessionName("New session");
       setMsgs([]);
+      setAttachments([]);
       setStreamId(null);
       touchRecent(sid, "New session");
       if (activeProject()) addCurrentToProject(activeProject()!);
     } else if (cmd === "/clear") {
       setFollowUps([]);
       setMsgs([]);
+      setAttachments([]);
       setStreamId(null);
       saveLocalHistory(sessionId(), sessionName(), []);
     } else if (cmd === "/cwd") {
@@ -1507,8 +1552,14 @@ export function App() {
   }
 
   function attachUrl(url: string): void {
-    setInput((v) => `${v}${v.trim() ? "\n\n" : ""}[ref: ${url}]`);
-    push("sys", `attached link ${url}`);
+    let host = url;
+    try {
+      host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      /* keep raw URL */
+    }
+    const ref: AttachmentRef = { id: `url:${url}`, kind: "url", name: host, url };
+    setAttachments((list) => (list.some((a) => a.id === ref.id) ? list : [...list, ref]));
   }
 
   function insertTemplate(text: string): void {
@@ -1530,7 +1581,10 @@ export function App() {
       }
       if (pasted === 0) {
         const text = await navigator.clipboard.readText();
-        if (text.trim()) setInput((v) => `${v}${v.trim() ? "\n" : ""}${text.slice(0, 4000)}`);
+        const clean = text.trim();
+        if (!clean) return;
+        if (/^https?:\/\/\S+$/i.test(clean)) attachUrl(clean);
+        else setInput((v) => `${v}${v.trim() ? "\n" : ""}${text.slice(0, 4000)}`);
       }
     } catch {
       /* clipboard blocked — nothing pasted */
@@ -1727,6 +1781,8 @@ export function App() {
           onModelSelect={(name) => void sendText(`/model ${name}`)}
           onAttach={(f) => void attachFile(f)}
           onAttachUrl={attachUrl}
+          attachments={attachments()}
+          onRemoveAttachment={removeAttachment}
           onInsertTemplate={insertTemplate}
           onPasteClipboard={() => void pasteClipboard()}
           ctx={ctxPct()}
@@ -1828,6 +1884,8 @@ export function App() {
               <div class="mx-auto mt-4 w-full px-6 pb-2 md:max-w-4xl md:px-0">
                 <Transcript
                   msgs={chatMsgs()}
+                  cwd={cwd()}
+                  onEditPath={editPath}
                   liveCotId={liveCotId()}
                   liveRun={liveRun()}
                   liveCollapse={liveSpeak()}

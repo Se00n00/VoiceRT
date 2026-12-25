@@ -90,3 +90,7 @@ next-env.d.ts
 
 # deepagents offloaded large tool results (runtime spill)
 large_tool_results/
+
+# generated demo recordings/assets (keep local)
+public/assets/demo/
+videos/

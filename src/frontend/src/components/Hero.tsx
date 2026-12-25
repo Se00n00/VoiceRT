@@ -3,8 +3,16 @@ import { EqBars, fmtClock } from "./EqBars.js";
 import { WarpOrb } from "./WarpOrb.js";
 import { ChainOfThoughtThread, type CotRun } from "./chain-of-thought.js";
 import { Markdown } from "./markdown.js";
+import { AttachmentCards, CitationCards, formatBytes } from "./artifacts.js";
+import type { AttachmentRef } from "../api/files.js";
 
-export type Msg = { id: string; who: "you" | "agent" | "sys" | "err" | "cot"; text: string; run?: CotRun };
+export type Msg = {
+  id: string;
+  who: "you" | "agent" | "sys" | "err" | "cot";
+  text: string;
+  run?: CotRun;
+  attachments?: AttachmentRef[];
+};
 
 export const COMMANDS: { name: string; hint: string }[] = [
   { name: "/new", hint: "start a fresh session" },
@@ -261,6 +269,8 @@ export function AskCard(props: {
   onModelSelect: (name: string) => void;
   onAttach: (f: File) => void;
   onAttachUrl: (url: string) => void;
+  attachments?: AttachmentRef[];
+  onRemoveAttachment?: (id: string) => void;
   onInsertTemplate: (text: string) => void;
   onPasteClipboard: () => void;
   ctx: { tokens: number; ctx: number; pct: number } | null;
@@ -329,8 +339,43 @@ export function AskCard(props: {
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
 
-  const canSend = () => props.value.trim().length > 0 && !props.busy;
+  const attachCount = () => props.attachments?.length ?? 0;
+  const canSend = () => (props.value.trim().length > 0 || attachCount() > 0) && !props.busy;
   const hasText = () => props.value.trim().length > 0;
+
+  function attachmentChips() {
+    return (
+      <Show when={attachCount() > 0}>
+        <div class="attach-chips">
+          <For each={props.attachments ?? []}>
+            {(a) => (
+              <span class="attach-chip" title={a.path || a.url || a.name}>
+                <span class="attach-chip-kind">{a.kind}</span>
+                <span class="attach-chip-name">{a.name}</span>
+                <Show when={(a.size ?? 0) > 0}>
+                  <span class="attach-chip-size">{formatBytes(a.size ?? 0)}</span>
+                </Show>
+                <Show when={props.onRemoveAttachment}>
+                  <button
+                    type="button"
+                    class="attach-chip-remove"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      props.onRemoveAttachment?.(a.id);
+                    }}
+                    title={`Remove ${a.name}`}
+                    aria-label={`Remove ${a.name}`}
+                  >
+                    ×
+                  </button>
+                </Show>
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
+    );
+  }
 
   const providerText = () => (props.providerLabel || "").trim();
   const modelText = () => (props.modelLabel || props.modelCurrent || "model").trim();
@@ -501,7 +546,7 @@ export function AskCard(props: {
                       <MicIcon />
                     </button>
                   </Show>
-                  <Show when={hasText() || props.voiceEnabled === false}>
+                  <Show when={hasText() || attachCount() > 0 || props.voiceEnabled === false}>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -593,6 +638,7 @@ export function AskCard(props: {
                 onClick={() => taRef?.focus()}
                 class="flex min-h-[120px] cursor-text flex-col rounded-2xl bg-black/70 shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl"
               >
+                {attachmentChips()}
                 <input
                   ref={fileRef}
                   type="file"
@@ -632,8 +678,11 @@ export function AskCard(props: {
           >
             <div
               onClick={() => taRef?.focus()}
-              class="flex min-h-[46px] cursor-text items-center gap-1.5 rounded-full bg-black/70 px-1.5 py-1 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl"
+              class={`flex w-full cursor-text bg-black/70 shadow-[0_18px_44px_-16px_rgba(0,0,0,0.65)] ring-1 ring-white/10 backdrop-blur-xl ${
+                attachCount() > 0 ? "flex-col rounded-2xl pb-1" : "min-h-[46px] items-center rounded-full"
+              }`}
             >
+              {attachmentChips()}
               <input
                 ref={fileRef}
                 type="file"
@@ -644,22 +693,24 @@ export function AskCard(props: {
                   e.currentTarget.value = "";
                 }}
               />
-              {plusButton()}
-              <textarea
-                ref={taRef}
-                value={props.value}
-                onInput={(e) => {
-                  props.onInput(e.currentTarget.value);
-                  autoresize();
-                }}
-                onKeyDown={onKey}
-                placeholder="Ask, build, research anything"
-                rows={1}
-                class="max-h-[160px] min-h-[34px] min-w-[64px] flex-1 resize-none whitespace-pre-wrap break-words border-0 bg-transparent px-1.5 py-1.5 text-[15px] leading-[22px] text-white/90 shadow-none outline-none placeholder:text-white/30 focus-visible:ring-0"
-              />
-              <div class="flex min-w-0 shrink items-center gap-1">
-                {modelPicker(true)}
-                {actionButtons(true)}
+              <div class="flex w-full min-w-0 flex-1 items-center gap-1.5 px-1.5 py-1">
+                {plusButton()}
+                <textarea
+                  ref={taRef}
+                  value={props.value}
+                  onInput={(e) => {
+                    props.onInput(e.currentTarget.value);
+                    autoresize();
+                  }}
+                  onKeyDown={onKey}
+                  placeholder="Ask, build, research anything"
+                  rows={1}
+                  class="max-h-[160px] min-h-[34px] min-w-[64px] flex-1 resize-none whitespace-pre-wrap break-words border-0 bg-transparent px-1.5 py-1.5 text-[15px] leading-[22px] text-white/90 shadow-none outline-none placeholder:text-white/30 focus-visible:ring-0"
+                />
+                <div class="flex min-w-0 shrink items-center gap-1">
+                  {modelPicker(true)}
+                  {actionButtons(true)}
+                </div>
               </div>
             </div>
           </Show>
@@ -676,6 +727,12 @@ export function AskCard(props: {
               fileRef.click();
             })}
             <Show when={!props.standalone}>
+              {dropItem(P_GLOBE, "Add Link", () => {
+                setMenu(null);
+                const raw = window.prompt("Paste a website URL");
+                const url = (raw ?? "").trim();
+                if (/^https?:\/\//i.test(url)) props.onAttachUrl(url);
+              })}
               {dropItem(P_CODE, "Code Interpreter", () => {
                 props.onToggleCode();
                 setMenu(null);
@@ -702,6 +759,8 @@ export function AskCard(props: {
 
 export function Transcript(props: {
   msgs: Msg[];
+  cwd?: string;
+  onEditPath?: (path: string) => void;
   liveCotId?: string | null;
   liveRun?: CotRun | null;
   liveCollapse?: number;
@@ -748,7 +807,14 @@ export function Transcript(props: {
                       <div class="mb-0.5 flex items-center justify-between text-[10px] uppercase tracking-widest opacity-60">
                         <span>{m.who === "agent" ? "Agent" : m.who === "err" ? "Error" : "System"}</span>
                       </div>
-                      {m.who === "agent" ? <Markdown text={m.text} /> : <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>}
+                      {m.who === "agent" ? (
+                        <>
+                          <Markdown text={m.text} />
+                          <CitationCards text={m.text} cwd={props.cwd} onEditPath={props.onEditPath} />
+                        </>
+                      ) : (
+                        <p class="chat-text whitespace-pre-wrap break-words">{m.text}</p>
+                      )}
                     </div>
                   }
                 >
@@ -757,6 +823,13 @@ export function Transcript(props: {
                       <span>You</span>
                     </div>
                     <Markdown text={m.text} />
+                    <Show when={(m.attachments?.length ?? 0) > 0}>
+                      <AttachmentCards
+                        items={m.attachments ?? []}
+                        cwd={props.cwd}
+                        onEditPath={props.onEditPath}
+                      />
+                    </Show>
                   </div>
                 </Show>
               }

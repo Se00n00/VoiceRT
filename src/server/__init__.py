@@ -19,6 +19,9 @@ Endpoints (see ``src/server/routes/`` for the handlers):
   transcripts out
 - ``POST /term/say`` {text} — text -> {wav_b64, sr} (Kokoro)
 - ``GET /term/history?sid=`` — past session messages
+- ``POST /attachments`` — upload one file attachment into local data
+- ``GET /files/meta?path=&cwd=`` — artifact metadata/preview for a cited file
+- ``GET /files/raw?path=&cwd=`` — stream a cited file inline
 - ``GET /term/title?sid=`` — persisted session name (no model call)
 - ``WS /term`` — full turn + confirm gate
 - ``WS /deep`` — autonomous turns over the same agent (confirms auto-pass)
@@ -46,6 +49,7 @@ from . import state
 from .auth import RemoteAuthMiddleware
 from .routes import (
     chat_router,
+    files_router,
     hyde_router,
     keys_router,
     models_router,
@@ -78,6 +82,7 @@ def create_app(agent=None):
     app.include_router(voice_router)
     app.include_router(turns_router)
     app.include_router(chat_router)
+    app.include_router(files_router)
     app.include_router(hyde_router)
     app.include_router(talk_router)
     app.include_router(keys_router)
