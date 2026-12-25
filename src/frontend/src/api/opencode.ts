@@ -23,10 +23,10 @@ export type OpenCodeReply = {
   error: string;
 };
 
-const KEY_STORAGE = "voicert.opencode.key";
-const MODEL_STORAGE = "voicert.opencode.model";
-const BASE_STORAGE = "voicert.opencode.baseUrl";
-const SUPPRESS_ENV_STORAGE = "voicert.opencode.noenv";
+const KEY_STORAGE = "lumo.opencode.key";
+const MODEL_STORAGE = "lumo.opencode.model";
+const BASE_STORAGE = "lumo.opencode.baseUrl";
+const SUPPRESS_ENV_STORAGE = "lumo.opencode.noenv";
 
 export const DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
 export const DEFAULT_OPENCODE_MODEL = "subq-savant-1.5";
@@ -61,7 +61,7 @@ function newSessionId(): string {
   } catch {
     /* fall through to timestamp id */
   }
-  return `voicert-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return `lumo-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 const OPENCODE_SESSION_ID = newSessionId();

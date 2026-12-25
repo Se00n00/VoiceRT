@@ -261,7 +261,7 @@ def net_info(bound_host: str = "127.0.0.1", port: int = 8004) -> dict:
 
     ..
     """
-    host = os.environ.get("VOICERT_BIND_HOST", bound_host)
+    host = os.environ.get("LUMO_BIND_HOST", bound_host)
     lan = str(host) in ("0.0.0.0", "::", "")
     return {"lan": lan, "port": port,
             "addresses": [f"http://{ip}:{port}" for ip in _lan_addresses()]}

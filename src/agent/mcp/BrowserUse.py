@@ -129,7 +129,7 @@ def webfetch(url: str, max_chars: int = 6000) -> str:
         return "error: only http(s) URLs may be fetched"
     try:
         r = _httpx.get(link, timeout=20, follow_redirects=True,
-                       headers={"User-Agent": "voice-pipeline/fetch"})
+                       headers={"User-Agent": "lumo/fetch"})
         r.raise_for_status()
     except Exception as exc:
         return f"error: fetch failed ({exc})"[:500]
@@ -180,7 +180,7 @@ def _ddg_search(query: str, n: int, timeout: int) -> str:
     try:
         r = _httpx.get(_DDG_URL, params={"q": query}, timeout=timeout,
                        follow_redirects=True,
-                       headers={"User-Agent": "Mozilla/5.0 voice-pipeline/websearch"})
+                       headers={"User-Agent": "Mozilla/5.0 lumo/websearch"})
         r.raise_for_status()
         page = r.content.decode("utf-8", errors="replace")
     except Exception as exc:
@@ -206,7 +206,7 @@ def _ddg_search(query: str, n: int, timeout: int) -> str:
 # Free tier: 30 requests/min (per docs) and 500 requests/hour. Quota
 # timestamps and cached results live in one JSON state file
 # (``VOICE_SEARCH_STATE`` override, else
-# ``~/.cache/voice-pipeline/search_state.json``), guarded by fcntl.
+# ``~/.cache/lumo/search_state.json``), guarded by fcntl.
 # Cache hits and DDG calls consume no TinyFish quota. Everything here is
 # best-effort and total: state failures fail OPEN (allow the call) so a
 # full disk never breaks the agent loop.
@@ -234,7 +234,7 @@ def _search_state_path() -> str:
         return override
     base = (_os.environ.get("XDG_CACHE_HOME", "") or "").strip() \
         or _os.path.join(_os.path.expanduser("~"), ".cache")
-    return _os.path.join(base, "voice-pipeline", "search_state.json")
+    return _os.path.join(base, "lumo", "search_state.json")
 
 
 def _with_search_state(fn):
@@ -373,7 +373,7 @@ def _tinyfish_search(query: str, n: int, timeout: int) -> str:
     try:
         r = _httpx.get(_TINYFISH_URL, params={"query": query},
                        timeout=timeout, follow_redirects=True,
-                       headers={"User-Agent": "voice-pipeline/websearch",
+                       headers={"User-Agent": "lumo/websearch",
                                 "X-API-Key": key})
     except Exception as exc:
         _quota_record()
@@ -506,7 +506,7 @@ def download_file(url: str, dest: str, max_bytes: int = 50_000_000,
             _os.makedirs(parent, exist_ok=True)
         n = 0
         with _httpx.stream("GET", u, timeout=t, follow_redirects=True,
-                           headers={"User-Agent": "voice-pipeline/download"}) as r:
+                           headers={"User-Agent": "lumo/download"}) as r:
             r.raise_for_status()
             with open(d, "wb") as f:
                 for chunk in r.iter_bytes(65536):

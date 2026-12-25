@@ -26,10 +26,10 @@ class TrimObservationsMiddleware(AgentMiddleware):
                         and isinstance(m.content, str)
                         and len(m.content) > self.limit):
                     try:
-                        from src.agent.store import VoicertStore
+                        from src.agent.store import LumoStore
                         from src.app_config import AppConfig
 
-                        VoicertStore().spill(
+                        LumoStore().spill(
                             "", str(getattr(m, "name", "") or "tool"),
                             str(m.content), AppConfig.spill_chars(),
                         )

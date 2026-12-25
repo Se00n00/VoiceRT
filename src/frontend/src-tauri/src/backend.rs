@@ -62,7 +62,7 @@ fn log_line(path: &PathBuf, message: &str) {
 /// Start the bundled backend unless one is already listening.
 pub fn spawn(app: &AppHandle, state: &BackendState) -> Result<(), String> {
     if cfg!(debug_assertions)
-        && std::env::var("VOICERT_SPAWN_BACKEND").ok().as_deref() != Some("1")
+        && std::env::var("LUMO_SPAWN_BACKEND").ok().as_deref() != Some("1")
     {
         return Ok(());
     }
@@ -111,11 +111,11 @@ pub fn spawn(app: &AppHandle, state: &BackendState) -> Result<(), String> {
         .env("PYTHONUNBUFFERED", "1")
         .env("TOKENIZERS_PARALLELISM", "false")
         .env("HF_HUB_DISABLE_TELEMETRY", "1")
-        .env("VOICERT_PACKAGED", "1")
-        .env("VOICERT_LOCAL_LLM", "1")
-        .env("VOICERT_ENABLE_BONSAI", "1")
-        .env("VOICERT_CONFIG_DIR", &config_dir)
-        .env("VOICERT_DATA_DIR", &data_dir)
+        .env("LUMO_PACKAGED", "1")
+        .env("LUMO_LOCAL_LLM", "1")
+        .env("LUMO_ENABLE_BONSAI", "1")
+        .env("LUMO_CONFIG_DIR", &config_dir)
+        .env("LUMO_DATA_DIR", &data_dir)
         .env("HF_HOME", &models_dir)
         .env("VOICE_WORKDIR", &workspace)
         .stdin(Stdio::null())

@@ -15,7 +15,7 @@ from pathlib import Path
 
 __all__ = ["check", "current_version"]
 
-REPO = "Se00n00/VoiceRT"
+REPO = "Se00n00/Lumo"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 CACHE_S = 300.0
@@ -73,7 +73,7 @@ def _fetch_latest() -> dict:
     """
     request = urllib.request.Request(LATEST_URL, headers={
         "Accept": "application/vnd.github+json",
-        "User-Agent": f"VoiceRT/{current_version()}",
+        "User-Agent": f"Lumo/{current_version()}",
     })
     with urllib.request.urlopen(request, timeout=6) as response:
         return json.loads(response.read().decode("utf-8"))

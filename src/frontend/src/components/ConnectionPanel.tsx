@@ -256,7 +256,7 @@ function DesktopPair(props: {
         }),
       );
     } catch {
-      setNote("can't reach the local backend — start VoiceRT or run python -m src.server --host 0.0.0.0");
+      setNote("can't reach the local backend — start Lumo or run python -m src.server --host 0.0.0.0");
     } finally {
       setBusy(false);
     }
@@ -354,7 +354,7 @@ function DesktopPair(props: {
               <div class="pair-qr-frame">
                 <img
                   src={qr()}
-                  alt="VoiceRT pairing QR code"
+                  alt="Lumo pairing QR code"
                   class="block h-[176px] w-[176px] rounded-md"
                   draggable={false}
                 />
@@ -375,7 +375,7 @@ function DesktopPair(props: {
                 {linkRow()}
               </div>
               <p class="text-[10px] leading-relaxed text-white/40">
-                Scan with VoiceRT on your phone on the same Wi-Fi.
+                Scan with Lumo on your phone on the same Wi-Fi.
               </p>
             </Show>
             <Show when={note()}>
@@ -397,7 +397,7 @@ function DesktopPair(props: {
             <li class="pair-step flex gap-3">
               <span class="pair-step-n">1</span>
               <div class="min-w-0 pt-0.5">
-                <p class="text-[11px] leading-tight text-white/85">Open VoiceRT on your phone</p>
+                <p class="text-[11px] leading-tight text-white/85">Open Lumo on your phone</p>
                 <p class="mt-1 text-[10px] leading-relaxed text-white/40">
                   Keep it on the same Wi-Fi network as this PC.
                 </p>
@@ -464,13 +464,13 @@ function DesktopPair(props: {
             <div class="pair-qr-frame">
               <img
                 src={qr()}
-                alt="VoiceRT pairing QR code"
+                alt="Lumo pairing QR code"
                 class="block h-[212px] w-[212px] rounded-md"
                 draggable={false}
               />
             </div>
             <p class="pair-code mt-4 text-center">{info()?.display ?? info()?.token}</p>
-            <p class="mt-1.5 text-center text-[10px] text-white/40">Scan with VoiceRT on your phone</p>
+            <p class="mt-1.5 text-center text-[10px] text-white/40">Scan with Lumo on your phone</p>
           </Show>
         </div>
       </div>

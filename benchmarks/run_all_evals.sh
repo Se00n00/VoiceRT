@@ -2,7 +2,7 @@
 # Eval sweep in one command: own tools -> harness GAIA sample -> harness
 # TB 2.1 sample, then a consolidated results table at the end.
 #
-# Usage (from voice-pipeline/, GPU idle, ONE model process at a time):
+# Usage (from lumo/, GPU idle, ONE model process at a time):
 #   PYTHONPATH=. bash benchmarks/run_all_evals.sh [TAG]        # sampled sweep
 #   PY=/path/to/python bash benchmarks/run_all_evals.sh mytag   # custom interp
 #

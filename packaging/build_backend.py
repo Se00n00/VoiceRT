@@ -159,10 +159,10 @@ class BackendBundle:
         """
         cargo = shutil.which("cargo")
         if not cargo:
-            raise SystemExit("cargo not found on PATH (required for voicert-infer)")
+            raise SystemExit("cargo not found on PATH (required for lumo-infer)")
         crate = ROOT / "src" / "models" / "inference"
         subprocess.run([cargo, "build", "--release"], cwd=crate, check=True)
-        exe = "voicert-infer.exe" if self.target == "windows" else "voicert-infer"
+        exe = "lumo-infer.exe" if self.target == "windows" else "lumo-infer"
         built = crate / "target" / "release" / exe
         if not built.is_file():
             raise SystemExit(f"Rust inference binary missing: {built}")

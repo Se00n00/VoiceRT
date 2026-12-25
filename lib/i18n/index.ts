@@ -1,5 +1,5 @@
 /*
-Locale registry and lookup helpers for the VoiceRT product page. Holds the
+Locale registry and lookup helpers for the Lumo product page. Holds the
 six dictionaries, locale metadata and the localStorage language key.
 */
 
@@ -23,7 +23,7 @@ export interface LocaleRecord {
   text: Record<TranslationKey, string>;
 }
 
-export const STORE_LANG = "voicert.site.lang";
+export const STORE_LANG = "lumo.site.lang";
 
 export const DEFAULT_LOCALE: LocaleCode = "en";
 

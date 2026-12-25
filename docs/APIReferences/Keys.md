@@ -62,7 +62,7 @@ RESPONSE
     "deepseek": false,
     "openai_compat": false
   },
-  "store": "voicert",
+  "store": "lumo",
   "available": true
 }
 ```

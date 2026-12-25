@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from src.agent.sandbox.docker import DockerSandboxError, SandboxShellBackend
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 if TYPE_CHECKING:
     from src.agent.long_running.agent import LongRunningConfig
@@ -41,7 +41,7 @@ class TurnBoxError(RuntimeError):
 
 def _data_dir() -> str:
     """Local XDG data dir, shared with the rest of the app."""
-    return VoicertPaths.data_dir()
+    return LumoPaths.data_dir()
 
 
 def jail_turn_cwd(cwd: str, sessions_dir: str) -> str | None:

@@ -49,9 +49,9 @@ def _sentinel(token: str, remote_linux: bool = False) -> str:
     """
     if os.name == "nt" and not remote_linux:
         return (
-            f'$__voicert_rc = if ($null -ne $LASTEXITCODE) '
+            f'$__lumo_rc = if ($null -ne $LASTEXITCODE) '
             f'{{ $LASTEXITCODE }} elseif ($?) {{ 0 }} else {{ 1 }}; '
-            f'Write-Output "__VOICE_{token}_$__voicert_rc __END"'
+            f'Write-Output "__VOICE_{token}_$__lumo_rc __END"'
         )
     return f"echo __VOICE_{token}_$? __END"
 

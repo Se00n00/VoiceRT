@@ -20,8 +20,8 @@ export type TurnEvent =
   | { event: "cancelled"; ts?: number }
   | { event: string; [k: string]: unknown };
 
-const BRIDGE_KEY = "voicert.bridge";
-const TOKEN_KEY = "voicert.token";
+const BRIDGE_KEY = "lumo.bridge";
+const TOKEN_KEY = "lumo.token";
 
 function readStorage(key: string): string {
   try {
@@ -99,7 +99,7 @@ export type PairLink = { base: string; token: string };
 export function parsePairLink(raw: string): PairLink | null {
   const text = String(raw || "").trim();
   if (!text) return null;
-  if (/^voicert:\/\//i.test(text)) {
+  if (/^lumo:\/\//i.test(text)) {
     try {
       const u = new URL(text);
       const base = normalizeBridge(u.searchParams.get("url") ?? u.searchParams.get("base") ?? "");
@@ -167,7 +167,7 @@ async function claimPair(
   } catch {
     return {
       kind: "error",
-      message: "can't reach that PC — check both devices are on the same Wi-Fi and VoiceRT is running",
+      message: "can't reach that PC — check both devices are on the same Wi-Fi and Lumo is running",
     };
   }
 }
@@ -190,7 +190,7 @@ export async function pairWithCode(
 export async function connectWithPair(raw: string): Promise<{ kind: string; bridge?: string; message?: string }> {
   const parsed = parsePairLink(raw);
   if (!parsed) {
-    return { kind: "error", message: "not a VoiceRT pairing QR — generate a new code on the PC" };
+    return { kind: "error", message: "not a Lumo pairing QR — generate a new code on the PC" };
   }
   return pairWithCode(parsed.base, parsed.token);
 }

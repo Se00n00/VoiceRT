@@ -1,5 +1,5 @@
 /*
-English source strings for the VoiceRT product page. Flat key -> text map;
+English source strings for the Lumo product page. Flat key -> text map;
 defines TranslationKey and doubles as the fallback for every locale.
 */
 
@@ -19,7 +19,7 @@ const en = {
   "hero.kicker": "Voice agent harness",
   "hero.taglineA": "Speak. It thinks.",
   "hero.taglineB": "It's done.",
-  "hero.lede": "VoiceRT turns your voice into finished work. A sub-second speech loop, a 28-tool agent harness and memory that stays — on your own machine, or with the cloud models you already use.",
+  "hero.lede": "Lumo turns your voice into finished work. A sub-second speech loop, a 28-tool agent harness and memory that stays — on your own machine, or with the cloud models you already use.",
   "hero.ctaPrimary": "Download v0.0.1",
   "hero.ctaSecondary": "Explore the feature reel",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
@@ -43,7 +43,7 @@ const en = {
   "reel.label": "Feature reel",
   "reel.preview": "Live interface preview",
   "shot.caption": "Real app screenshot",
-  "shot.alt": "VoiceRT desktop application screenshot",
+  "shot.alt": "Lumo desktop application screenshot",
   "reel.deviceLabel": "Preview device",
   "reel.desktop": "Desktop",
   "reel.mobile": "Mobile",
@@ -94,7 +94,7 @@ const en = {
 
   "f4.tag": "Memory",
   "f4.title": "Memory that compounds.",
-  "f4.desc": "A 20-turn working window, an episodic vector store and a human-editable facts file. VoiceRT remembers projects, preferences and decisions across sessions.",
+  "f4.desc": "A 20-turn working window, an episodic vector store and a human-editable facts file. Lumo remembers projects, preferences and decisions across sessions.",
   "f4.m1n": "L1 · L2 · L3",
   "f4.m1l": "working, episodic and semantic memory",
   "f4.m2n": "3 recalls",
@@ -156,7 +156,7 @@ const en = {
   "s4.l2": "L2 · EPISODIC",
   "s4.l2v": "“Prefers pnpm over npm”",
   "s4.l3": "L3 · FACTS",
-  "s4.l3v": "Project: VoiceRT · TZ: Europe/Berlin",
+  "s4.l3v": "Project: Lumo · TZ: Europe/Berlin",
   "s4.flow1": "SQLite",
   "s4.flow2": "TOP-3 RECALL",
   "s4.flow3": "PROMPT",
@@ -216,7 +216,7 @@ const en = {
   "manifest.dateLabel": "Published",
   "manifest.dateVal": "Dec 3, 2026",
   "manifest.engineLabel": "Offline engine",
-  "manifest.engineVal": "voicert-infer · pure Rust",
+  "manifest.engineVal": "lumo-infer · pure Rust",
   "manifest.licenseLabel": "License",
   "manifest.licenseVal": "BSL 1.1 → Apache 2.0 on 2030-12-31",
   "manifest.linksLabel": "Elsewhere",
@@ -229,7 +229,7 @@ const en = {
   "sc.tag": "Complex task · live demo",
   "sc.titleA": "One prompt.",
   "sc.titleB": "A release dossier.",
-  "sc.desc": "Watch VoiceRT audit its own repository before v0.0.1 ships. The planner delegates to Shell and Browser specialists, two policy gates wait for approval, and a markdown dossier lands in a persisted run card.",
+  "sc.desc": "Watch Lumo audit its own repository before v0.0.1 ships. The planner delegates to Shell and Browser specialists, two policy gates wait for approval, and a markdown dossier lands in a persisted run card.",
   "sc.m1n": "47.6s",
   "sc.m1l": "wall-clock run, recorded live",
   "sc.m2n": "2 + 2",
@@ -239,7 +239,7 @@ const en = {
   "sc.step3": "Approve",
   "sc.step4": "Verify",
   "sc.step5": "Dossier",
-  "sc.videoLabel": "Play the VoiceRT complex-task demo",
+  "sc.videoLabel": "Play the Lumo complex-task demo",
   "sc.caption": "Recorded live · HyDE Catppuccin Mocha theme",
   "sc.reelTag": "Complex task demo",
 

@@ -1,6 +1,6 @@
 # Benchmarks
 
-Rigorous PyTorch vs Triton benchmark suite for the voice-pipeline inference engine.
+Rigorous PyTorch vs Triton benchmark suite for the lumo inference engine.
 
 Covers **LLM (Qwen3-0.6B)**, **STT (Whisper-base)** and **TTS (Kokoro-82M)** + individual Triton kernels (Qwen pile only), with op-level parity checks, CUDA-event timing, peak-VRAM, concurrency, roofline and Nsight profiling.
 

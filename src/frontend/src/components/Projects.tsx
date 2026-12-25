@@ -12,8 +12,8 @@ export type Project = { id: string; name: string; ts: number; sessions: ProjectS
 
 /** localStorage persistence plus pure project-list transforms. */
 export class ProjectStore {
-  static readonly KEY = "voicert.projects";
-  static readonly ACTIVE_KEY = "voicert.project.active";
+  static readonly KEY = "lumo.projects";
+  static readonly ACTIVE_KEY = "lumo.project.active";
 
   /** Fresh project id (same shape as session ids). */
   static newId(): string {

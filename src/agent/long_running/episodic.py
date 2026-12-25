@@ -18,7 +18,7 @@ import torch
 import torch.nn.functional as _F
 from transformers import AutoModel, AutoTokenizer
 
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 __all__ = ["EpisodicStore", "summarize_turns"]
 
@@ -56,7 +56,7 @@ class EpisodicStore:
 
     def __init__(self, path: str = "", embed_fn=None):
         self.path = str(
-            path or os.path.join(VoicertPaths.memory_dir(), "episodic.db")
+            path or os.path.join(LumoPaths.memory_dir(), "episodic.db")
         )
         self._embed_fn = embed_fn
         self._lock = threading.Lock()

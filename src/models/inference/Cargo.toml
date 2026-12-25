@@ -1,15 +1,15 @@
 [package]
-name = "voicert-inference"
+name = "lumo-inference"
 version = "0.1.0"
 edition = "2021"
-description = "Local pure-Rust inference engine for VoiceRT offline models."
+description = "Local pure-Rust inference engine for Lumo offline models."
 
 [lib]
-name = "voicert_inference"
+name = "lumo_inference"
 path = "src/lib.rs"
 
 [[bin]]
-name = "voicert-infer"
+name = "lumo-infer"
 path = "src/main.rs"
 
 [dependencies]

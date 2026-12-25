@@ -12,8 +12,8 @@ import time
 
 import numpy as np
 
-from src.agent.store import VoicertStore
-from src.setup import VoicertSetup
+from src.agent.store import LumoStore
+from src.setup import LumoSetup
 
 __all__ = [
     "MODEL_PROFILES",
@@ -230,7 +230,7 @@ def qwen_available() -> bool:
 
     ..
     """
-    if not _flag("VOICERT_LOCAL_LLM"):
+    if not _flag("LUMO_LOCAL_LLM"):
         return False
     from src.models.rust_engine import rust_engine_available
 
@@ -242,7 +242,7 @@ def bonsai_available() -> bool:
 
     ..
     """
-    if not _flag("VOICERT_ENABLE_BONSAI"):
+    if not _flag("LUMO_ENABLE_BONSAI"):
         return False
     from src.models.rust_engine import rust_engine_available
 
@@ -745,13 +745,13 @@ def get_agent():
             from src.models.llm import LlmConfig
 
             try:
-                VoicertSetup.ensure()
-                VoicertStore().log("info", "backend start")
+                LumoSetup.ensure()
+                LumoStore().log("info", "backend start")
             except Exception:
                 pass
             text_only = os.environ.get("VOICE_TEXT_ONLY", "").strip() == "1"
             llm_cfg = LlmConfig()
-            if not _flag("VOICERT_LOCAL_LLM"):
+            if not _flag("LUMO_LOCAL_LLM"):
                 llm_cfg = LlmConfig(
                     backend=str(_current_model.get("name") or DEFAULT_MODEL))
             harness = LongRunningConfig(

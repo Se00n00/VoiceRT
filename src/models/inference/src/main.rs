@@ -1,4 +1,4 @@
-//! Command-line entry point for the VoiceRT Rust inference engine.
+//! Command-line entry point for the Lumo Rust inference engine.
 //!
 //! Exposes `tokenize` and `generate` subcommands used for local testing and
 //! as a sidecar boundary for the Python model facades.
@@ -7,7 +7,7 @@ use std::env;
 use std::process;
 use std::time::Instant;
 
-use voicert_inference::qwen;
+use lumo_inference::qwen;
 
 /// Return the value following a `--flag`.
 /// ..
@@ -37,10 +37,10 @@ fn parse_or<T: std::str::FromStr>(args: &[String], key: &str, default: T) -> Res
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().skip(1).collect();
     let Some(cmd) = args.first() else {
-        return Err("usage: voicert-infer <tokenize|generate|serve> [options]".to_string());
+        return Err("usage: lumo-infer <tokenize|generate|serve> [options]".to_string());
     };
     match cmd.as_str() {
-        "serve" => voicert_inference::server::serve(),
+        "serve" => lumo_inference::server::serve(),
         "generate" => {
             let prompt = flag_value(&args, "--prompt").unwrap_or_else(|| "Hello".to_string());
             let system = flag_value(&args, "--system");

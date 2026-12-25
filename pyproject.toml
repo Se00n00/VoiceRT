@@ -1,7 +1,7 @@
 [project]
-name = "voice-pipeline"
+name = "lumo"
 version = "0.0.1"
-description = "VoiceRT: local voice pipeline and long-running agent"
+description = "Lumo: local voice pipeline and long-running agent"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

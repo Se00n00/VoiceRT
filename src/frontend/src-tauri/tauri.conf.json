@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VoiceRT",
+  "productName": "Lumo",
   "version": "0.0.1",
-  "identifier": "ai.voicert.app",
+  "identifier": "ai.lumo.app",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "VoiceRT",
+        "title": "Lumo",
         "width": 1280,
         "height": 860,
         "resizable": true,

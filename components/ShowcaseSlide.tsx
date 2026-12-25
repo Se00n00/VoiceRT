@@ -1,5 +1,5 @@
 /*
-Showcase slide for the VoiceRT sticky tour: plays the real complex-task demo
+Showcase slide for the Lumo sticky tour: plays the real complex-task demo
 video beside the task summary, specialist pipeline and measured stats.
 
 Contract: pure presentation. The video and poster live under
@@ -66,8 +66,8 @@ export default function ShowcaseSlide({ t }: ShowcaseSlideProps): JSX.Element {
           </div>
           <video
             className="showcase-video"
-            src="/assets/demo/voicert-complex-task.mp4"
-            poster="/assets/demo/voicert-complex-task-poster.jpg"
+            src="/assets/demo/lumo-complex-task.mp4"
+            poster="/assets/demo/lumo-complex-task-poster.jpg"
             autoPlay
             muted
             loop

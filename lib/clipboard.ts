@@ -1,5 +1,5 @@
 /*
-Clipboard boundary for the VoiceRT source command block. Prefers the async
+Clipboard boundary for the Lumo source command block. Prefers the async
 Clipboard API and falls back to a hidden textarea on non-secure origins.
 */
 

@@ -1,5 +1,5 @@
 /*
-Chinese (zh-CN) locale for the VoiceRT product page. Flat key -> text map with
+Chinese (zh-CN) locale for the Lumo product page. Flat key -> text map with
 the same keys as en.ts, checked against TranslationKey.
 */
 
@@ -21,7 +21,7 @@ const zh = {
   "hero.kicker": "语音智能体框架",
   "hero.taglineA": "开口。它思考。",
   "hero.taglineB": "事情已完成。",
-  "hero.lede": "VoiceRT 把你的声音变成完成的工作。亚秒级语音循环、28 个工具的智能体框架，以及长期留存的记忆——运行在你自己机器上，或使用你已在用的云端模型。",
+  "hero.lede": "Lumo 把你的声音变成完成的工作。亚秒级语音循环、28 个工具的智能体框架，以及长期留存的记忆——运行在你自己机器上，或使用你已在用的云端模型。",
   "hero.ctaPrimary": "下载 v0.0.1",
   "hero.ctaSecondary": "浏览功能胶卷",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
@@ -45,7 +45,7 @@ const zh = {
   "reel.label": "功能胶卷",
   "reel.preview": "实时界面预览",
   "shot.caption": "实际应用截图",
-  "shot.alt": "VoiceRT 桌面应用截图",
+  "shot.alt": "Lumo 桌面应用截图",
   "reel.deviceLabel": "预览设备",
   "reel.desktop": "桌面端",
   "reel.mobile": "移动端",
@@ -96,7 +96,7 @@ const zh = {
 
   "f4.tag": "记忆",
   "f4.title": "会累积的记忆。",
-  "f4.desc": "20 轮工作窗口、情景向量库与可手动编辑的事实文件。VoiceRT 跨会话记住项目、偏好与决定。",
+  "f4.desc": "20 轮工作窗口、情景向量库与可手动编辑的事实文件。Lumo 跨会话记住项目、偏好与决定。",
   "f4.m1n": "L1 · L2 · L3",
   "f4.m1l": "工作、情景与语义记忆",
   "f4.m2n": "3 条回忆",
@@ -158,7 +158,7 @@ const zh = {
   "s4.l2": "L2 · 情景记忆",
   "s4.l2v": "“比起 npm 更喜欢 pnpm”",
   "s4.l3": "L3 · 事实",
-  "s4.l3v": "项目：VoiceRT · 时区：Europe/Berlin",
+  "s4.l3v": "项目：Lumo · 时区：Europe/Berlin",
   "s4.flow1": "SQLite",
   "s4.flow2": "取前 3 条",
   "s4.flow3": "提示词",
@@ -218,7 +218,7 @@ const zh = {
   "manifest.dateLabel": "发布日期",
   "manifest.dateVal": "2026 年 12 月 3 日",
   "manifest.engineLabel": "离线引擎",
-  "manifest.engineVal": "voicert-infer · 纯 Rust",
+  "manifest.engineVal": "lumo-infer · 纯 Rust",
   "manifest.licenseLabel": "许可证",
   "manifest.licenseVal": "BSL 1.1 → 2030-12-31 转为 Apache 2.0",
   "manifest.linksLabel": "其他链接",
@@ -231,7 +231,7 @@ const zh = {
   "sc.tag": "复杂任务 · 现场演示",
   "sc.titleA": "一句提示。",
   "sc.titleB": "一份发布报告。",
-  "sc.desc": "观看 VoiceRT 在 v0.0.1 发布前审计自己的仓库：规划器委派 Shell 与 Browser 专家，两道策略门等待人工批准，最终 Markdown 报告保存在可回看的运行卡片中。",
+  "sc.desc": "观看 Lumo 在 v0.0.1 发布前审计自己的仓库：规划器委派 Shell 与 Browser 专家，两道策略门等待人工批准，最终 Markdown 报告保存在可回看的运行卡片中。",
   "sc.m1n": "47.6s",
   "sc.m1l": "现场录制的实际耗时",
   "sc.m2n": "2 + 2",
@@ -241,7 +241,7 @@ const zh = {
   "sc.step3": "批准",
   "sc.step4": "验证",
   "sc.step5": "报告",
-  "sc.videoLabel": "播放 VoiceRT 复杂任务演示",
+  "sc.videoLabel": "播放 Lumo 复杂任务演示",
   "sc.caption": "现场录制 · HyDE Catppuccin Mocha 主题",
   "sc.reelTag": "复杂任务演示",
 

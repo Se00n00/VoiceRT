@@ -1,6 +1,6 @@
 # Mobile apps (iOS and Android), standalone chat, and optional QR pairing
 
-VoiceRT on Android and iOS works standalone: chat runs directly against the
+Lumo on Android and iOS works standalone: chat runs directly against the
 OpenCode API (OpenCode Go endpoint, default free model `subq-savant-1.5`)
 through a native Tauri command, with the key, model and conversation history
 stored on the device. Pairing over the same Wi-Fi with a PC is optional and
@@ -15,7 +15,7 @@ so the app ships without the Python runtime.
 
 ### Unsigned .ipa
 
-Each release attaches `VoiceRT_<version>_unsigned.ipa`, built in CI with
+Each release attaches `Lumo_<version>_unsigned.ipa`, built in CI with
 `tauri ios build --no-sign`. It is not signed for the App Store or for a
 device; install it by re-signing with your Apple ID (Xcode, Apple
 Configurator, Sideloadly, AltStore) or build from source below.
@@ -37,13 +37,13 @@ Add microphone and camera usage descriptions to the generated
 `Info.plist` under `src-tauri/gen/apple/<App>_iOS/Info.plist` (CI applies the
 same entries with PlistBuddy):
 
-- `NSMicrophoneUsageDescription` — VoiceRT records your voice for dictation and calls.
-- `NSCameraUsageDescription` — VoiceRT scans pairing QR codes with the camera.
+- `NSMicrophoneUsageDescription` — Lumo records your voice for dictation and calls.
+- `NSCameraUsageDescription` — Lumo scans pairing QR codes with the camera.
 
 Then build the unsigned IPA or run on a device/simulator:
 
 ```bash
-npm run ios:build -- --no-sign   # gen/apple/build/arm64/VoiceRT.ipa
+npm run ios:build -- --no-sign   # gen/apple/build/arm64/Lumo.ipa
 npm run ios:dev
 ```
 
@@ -70,11 +70,11 @@ gitignored `.env`.
 
 ## Pair a phone (optional, PC -> phone)
 
-1. On the PC start VoiceRT desktop (it spawns `python -m src.server --host 0.0.0.0`)
+1. On the PC start Lumo desktop (it spawns `python -m src.server --host 0.0.0.0`)
    or run `PYTHONPATH=. .venv/bin/python -m src.server --host 0.0.0.0`.
 2. Open **Settings -> Connection** on the PC, or press the QR button in the
    top bar. A one-time QR code and link are shown.
-3. In VoiceRT on the phone, open **Settings -> Connection (optional)** and tap
+3. In Lumo on the phone, open **Settings -> Connection (optional)** and tap
    **Scan QR code** toward the PC screen (or expand **Enter address + pairing
    code**).
 4. The code is single-use and expires in 5 minutes. The phone exchanges it

@@ -106,7 +106,7 @@ fn http_client() -> Result<reqwest::blocking::Client, String> {
     /// ..
     ensure_crypto_provider();
     reqwest::blocking::Client::builder()
-        .user_agent("voicert-inference/0.1")
+        .user_agent("lumo-inference/0.1")
         .timeout(Duration::from_secs(600))
         .build()
         .map_err(|e| format!("http client: {e}"))

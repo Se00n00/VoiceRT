@@ -13,14 +13,14 @@ import os
 
 import yaml
 
-from src.agent.store import VoicertStore
+from src.agent.store import LumoStore
 from src.app_config import DEFAULT_BACKEND, DEFAULT_MCP_YAML, DEFAULT_MODELS, DEFAULT_SETTINGS
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
-__all__ = ["VoicertSetup", "main"]
+__all__ = ["LumoSetup", "main"]
 
 
-class VoicertSetup:
+class LumoSetup:
     """Create and verify the complete local config and data layout."""
 
     @staticmethod
@@ -30,25 +30,25 @@ class VoicertSetup:
         ..
         """
         created: list[str] = []
-        cfg = VoicertSetup._dir(VoicertPaths.config_dir(), created)
-        VoicertSetup._dir(VoicertPaths.skills_dir(), created)
-        VoicertSetup._file(VoicertPaths.mcp_path(), DEFAULT_MCP_YAML, created)
+        cfg = LumoSetup._dir(LumoPaths.config_dir(), created)
+        LumoSetup._dir(LumoPaths.skills_dir(), created)
+        LumoSetup._file(LumoPaths.mcp_path(), DEFAULT_MCP_YAML, created)
         models = yaml.safe_dump(
             {"default_backend": DEFAULT_BACKEND, "models": dict(DEFAULT_MODELS)},
             sort_keys=True,
         ) + "\n"
-        VoicertSetup._file(VoicertPaths.models_path(), models, created)
+        LumoSetup._file(LumoPaths.models_path(), models, created)
         settings = json.dumps(
             DEFAULT_SETTINGS, indent=2, sort_keys=True
         ) + "\n"
-        VoicertSetup._file(VoicertPaths.settings_path(), settings, created)
-        data = VoicertSetup._dir(VoicertPaths.data_dir(), created)
-        VoicertSetup._dir(VoicertPaths.sessions_dir(), created)
-        VoicertSetup._dir(VoicertPaths.memory_dir(), created)
-        VoicertSetup._dir(VoicertPaths.tool_outputs_dir(), created)
-        if not os.path.isfile(VoicertPaths.db_path()):
-            created.append(VoicertPaths.db_path())
-        VoicertStore().ensure()
+        LumoSetup._file(LumoPaths.settings_path(), settings, created)
+        data = LumoSetup._dir(LumoPaths.data_dir(), created)
+        LumoSetup._dir(LumoPaths.sessions_dir(), created)
+        LumoSetup._dir(LumoPaths.memory_dir(), created)
+        LumoSetup._dir(LumoPaths.tool_outputs_dir(), created)
+        if not os.path.isfile(LumoPaths.db_path()):
+            created.append(LumoPaths.db_path())
+        LumoStore().ensure()
         return {"config_dir": cfg, "data_dir": data, "created": created}
 
     @staticmethod
@@ -58,16 +58,16 @@ class VoicertSetup:
         ..
         """
         wanted = [
-            VoicertPaths.config_dir(),
-            VoicertPaths.skills_dir(),
-            VoicertPaths.mcp_path(),
-            VoicertPaths.models_path(),
-            VoicertPaths.settings_path(),
-            VoicertPaths.data_dir(),
-            VoicertPaths.sessions_dir(),
-            VoicertPaths.memory_dir(),
-            VoicertPaths.tool_outputs_dir(),
-            VoicertPaths.db_path(),
+            LumoPaths.config_dir(),
+            LumoPaths.skills_dir(),
+            LumoPaths.mcp_path(),
+            LumoPaths.models_path(),
+            LumoPaths.settings_path(),
+            LumoPaths.data_dir(),
+            LumoPaths.sessions_dir(),
+            LumoPaths.memory_dir(),
+            LumoPaths.tool_outputs_dir(),
+            LumoPaths.db_path(),
         ]
         return [path for path in wanted if not os.path.exists(path)]
 
@@ -102,12 +102,12 @@ def main(argv: list[str] | None = None) -> int:
 
     ..
     """
-    ap = argparse.ArgumentParser(description="create local voicert state")
+    ap = argparse.ArgumentParser(description="create local lumo state")
     ap.add_argument("--check", action="store_true",
                     help="list missing paths and exit non-zero")
     args = ap.parse_args(argv)
     if args.check:
-        missing = VoicertSetup.check()
+        missing = LumoSetup.check()
         if missing:
             print("missing:")
             for path in missing:
@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("setup ok")
         return 0
-    result = VoicertSetup.ensure()
+    result = LumoSetup.ensure()
     print(f"config: {result['config_dir']}")
     print(f"data:   {result['data_dir']}")
     if result["created"]:

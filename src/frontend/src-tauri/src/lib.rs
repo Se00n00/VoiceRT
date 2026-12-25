@@ -1,4 +1,4 @@
-//! VoiceRT Tauri library target: shared desktop/mobile setup and run loop.
+//! Lumo Tauri library target: shared desktop/mobile setup and run loop.
 //! Desktop spawns the bundled backend; Android runs standalone OpenCode chat
 //! and can optionally pair with a PC backend.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -11,7 +11,7 @@ mod opencode;
 use tauri::Manager;
 use tauri::webview::{PermissionKind, PermissionResponse};
 
-/// Build and run the VoiceRT Tauri application on desktop or mobile.
+/// Build and run the Lumo Tauri application on desktop or mobile.
 ///
 /// Grants microphone/camera requests from the webview and, on desktop,
 /// spawns and tears down the bundled Python backend alongside the window.

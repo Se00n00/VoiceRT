@@ -47,7 +47,7 @@ class _DeviceFlow:
         """
         req_headers = {
             "Accept": "application/json",
-            "User-Agent": "VoiceRT",
+            "User-Agent": "Lumo",
             **dict(headers or {}),
         }
         data = None

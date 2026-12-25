@@ -1,6 +1,6 @@
-# Packaging VoiceRT
+# Packaging Lumo
 
-VoiceRT ships as a Tauri app with a relocatable CPython backend inside the
+Lumo ships as a Tauri app with a relocatable CPython backend inside the
 installer. There is no system Python or `pip install` step on the user's box.
 
 ## One command
@@ -27,7 +27,7 @@ dmg`, or another comma-separated list. Targets are `linux`, `windows`,
 - `site-packages/` — runtime wheels (FastAPI, Kokoro, Silero VAD + CPU torch)
   plus the pinned `en_core_web_sm` model misaki needs during TTS warm
 - `src/`, `engine/` — backend source
-- `src/models/inference/bin/voicert-infer` — pure-Rust offline inference
+- `src/models/inference/bin/lumo-infer` — pure-Rust offline inference
   binary built from `src/models/inference/` (`cargo build --release`)
 - `VERSION` — `git describe` stamp
 
@@ -64,17 +64,17 @@ npm run tauri:build -- --bundles dmg                # macOS arm64: .dmg
 ```
 
 Artifacts land under `src/frontend/src-tauri/target/release/bundle/<kind>/`:
-`VoiceRT_0.0.1_amd64.AppImage`, `VoiceRT_0.0.1_amd64.deb`,
-`VoiceRT-0.0.1-1.x86_64.rpm`, `VoiceRT_0.0.1_aarch64.dmg` and
-`VoiceRT_0.0.1_x64-setup.exe`. The Linux AppImage bundler (`linuxdeploy`)
+`Lumo_0.0.1_amd64.AppImage`, `Lumo_0.0.1_amd64.deb`,
+`Lumo-0.0.1-1.x86_64.rpm`, `Lumo_0.0.1_aarch64.dmg` and
+`Lumo_0.0.1_x64-setup.exe`. The Linux AppImage bundler (`linuxdeploy`)
 scans the bundled backend; `build_release.py` adds the bundled library
 directories to `LD_LIBRARY_PATH` so its dependency pass resolves them. The
 macOS DMG is unsigned; on first launch clear the quarantine flag or allow it
 in System Settings.
 
 Tauri bundles `backend-dist` as a resource. On launch the Rust shell spawns
-`python -m src.server`, sets `VOICERT_PACKAGED=1`, `VOICERT_LOCAL_LLM=1`,
-`VOICERT_ENABLE_BONSAI=1`, points `HF_HOME` at app data, and stops the child
+`python -m src.server`, sets `LUMO_PACKAGED=1`, `LUMO_LOCAL_LLM=1`,
+`LUMO_ENABLE_BONSAI=1`, points `HF_HOME` at app data, and stops the child
 when the app exits. Logs go to `<app data>/logs/backend.log`.
 
 ## Version bump
@@ -87,7 +87,7 @@ The version is duplicated in five places; change them together:
 | `src/frontend/package.json` | `version` — `npm version X --no-git-tag-version` in `src/frontend` also updates `package-lock.json` |
 | `src/frontend/src-tauri/Cargo.toml` | `[package] version` — `Cargo.lock` follows on the next `cargo check` |
 | `pyproject.toml` | `[project] version` |
-| `uv.lock` | `[[package]] voice-pipeline` version — refresh with `uv lock` |
+| `uv.lock` | `[[package]] lumo` version — refresh with `uv lock` |
 
 Then add the release to `docs/CHANGELOG.md` as `### vX.Y.Z — Mon D, YYYY`,
 commit, tag `vX.Y.Z` (the tag must match `tauri.conf.json`), and push the tag.
@@ -119,8 +119,8 @@ stop at artifacts. To publish assets for an existing immutable tag such as
 checks the tag against the top `docs/CHANGELOG.md` version and uploads to that
 release without moving the tag. Windows and macOS installers cannot be built on
 Linux; use the workflow or a native machine. The unsigned iOS `.ipa` is
-expected at `src/frontend/src-tauri/gen/apple/build/arm64/VoiceRT.ipa` and is
-uploaded as `VoiceRT_0.0.1_unsigned.ipa`.
+expected at `src/frontend/src-tauri/gen/apple/build/arm64/Lumo.ipa` and is
+uploaded as `Lumo_0.0.1_unsigned.ipa`.
 
 ## First run
 

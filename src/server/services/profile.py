@@ -1,5 +1,5 @@
 """
-Local user profile service: read and save name/about in voicert.json.
+Local user profile service: read and save name/about in lumo.json.
 
 Contract: plain dict results for ``src.server.routes.profile``; delegates
 persistence to ``src.app_config.AppConfig`` and never raises for a long

@@ -1,6 +1,6 @@
 # Architecture
 
-The technical architecture of `voice-pipeline`, split by part. Nothing here is
+The technical architecture of `lumo`, split by part. Nothing here is
 aspirational — each claim names the file that implements it, and open problems
 are labeled as such rather than smoothed over.
 
@@ -33,7 +33,7 @@ are labeled as such rather than smoothed over.
 One backend on `:8004`, one GPU process at a time on a 4 GB card:
 
 ```
-voicert (Tauri)   ──:8004──▶ src.server   voice + terminal + GUI turns
+lumo (Tauri)   ──:8004──▶ src.server   voice + terminal + GUI turns
 ```
 
 ## The three things worth knowing
@@ -52,23 +52,23 @@ no listener at all ([06](06-processes.md#64-the-startup-warm-trap)).
 
 ## On-disk layout (XDG)
 
-Seeded by `python -m src.setup` (`src/setup.py:VoicertSetup`, also called on
-first backend start; paths in `src/paths.py:VoicertPaths`, store in
-`src/agent/store.py:VoicertStore`). No legacy fallbacks: `configs/` and
-`.voicert/` are gone.
+Seeded by `python -m src.setup` (`src/setup.py:LumoSetup`, also called on
+first backend start; paths in `src/paths.py:LumoPaths`, store in
+`src/agent/store.py:LumoStore`). No legacy fallbacks: `configs/` and
+`.lumo/` are gone.
 
 ```
-~/.config/voicert/          # global
+~/.config/lumo/          # global
 ├── skills/                 # all skills
 ├── mcp.yaml                # MCP servers
 ├── models.yaml             # providers + default model per backend
-└── voicert.json            # permissions + voicert configs (edit: ask, …)
+└── lumo.json            # permissions + lumo configs (edit: ask, …)
 
-~/.local/share/voicert/     # local session
-├── voicert.db              # mainstore — sessions + tool_outputs (sqlite)
-├── voicert.log             # timestamped log
+~/.local/share/lumo/     # local session
+├── lumo.db              # mainstore — sessions + tool_outputs (sqlite)
+├── lumo.log             # timestamped log
 ├── memory/                 # episodic.db + facts.md
-├── sessions/               # JSON session files (mirrored into voicert.db)
+├── sessions/               # JSON session files (mirrored into lumo.db)
 └── tool_outputs/           # spilled tool outputs over spill_chars (8000)
 ```
 

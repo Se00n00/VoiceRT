@@ -1,5 +1,5 @@
 /*
-Japanese (ja) locale for the VoiceRT product page. Flat key -> text map with
+Japanese (ja) locale for the Lumo product page. Flat key -> text map with
 the same keys as en.ts, checked against TranslationKey.
 */
 
@@ -21,7 +21,7 @@ const ja = {
   "hero.kicker": "音声エージェント・ハーネス",
   "hero.taglineA": "話せば、考える。",
   "hero.taglineB": "あとは終わるだけ。",
-  "hero.lede": "VoiceRT は声を「終わった仕事」に変えます。1 秒未満の音声ループ、28 のツールを備えたエージェント・ハーネス、そして残り続ける記憶 — 自分のマシンでも、使い慣れたクラウドモデルでも。",
+  "hero.lede": "Lumo は声を「終わった仕事」に変えます。1 秒未満の音声ループ、28 のツールを備えたエージェント・ハーネス、そして残り続ける記憶 — 自分のマシンでも、使い慣れたクラウドモデルでも。",
   "hero.ctaPrimary": "v0.0.1 をダウンロード",
   "hero.ctaSecondary": "機能リールを見る",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
@@ -45,7 +45,7 @@ const ja = {
   "reel.label": "機能リール",
   "reel.preview": "ライブ画面プレビュー",
   "shot.caption": "実際のアプリ画面",
-  "shot.alt": "VoiceRT デスクトップアプリのスクリーンショット",
+  "shot.alt": "Lumo デスクトップアプリのスクリーンショット",
   "reel.deviceLabel": "プレビュー端末",
   "reel.desktop": "デスクトップ",
   "reel.mobile": "モバイル",
@@ -96,7 +96,7 @@ const ja = {
 
   "f4.tag": "記憶",
   "f4.title": "積み重なる記憶。",
-  "f4.desc": "20 ターンの作業ウィンドウ、エピソード記憶のベクトルストア、手で編集できる事実ファイル。VoiceRT はプロジェクトや好み、決定をセッションをまたいで覚えています。",
+  "f4.desc": "20 ターンの作業ウィンドウ、エピソード記憶のベクトルストア、手で編集できる事実ファイル。Lumo はプロジェクトや好み、決定をセッションをまたいで覚えています。",
   "f4.m1n": "L1 · L2 · L3",
   "f4.m1l": "作業記憶・エピソード記憶・意味記憶",
   "f4.m2n": "3 件想起",
@@ -158,7 +158,7 @@ const ja = {
   "s4.l2": "L2 · エピソード",
   "s4.l2v": "「npm より pnpm を好む」",
   "s4.l3": "L3 · 事実",
-  "s4.l3v": "プロジェクト: VoiceRT · タイムゾーン: Europe/Berlin",
+  "s4.l3v": "プロジェクト: Lumo · タイムゾーン: Europe/Berlin",
   "s4.flow1": "SQLite",
   "s4.flow2": "上位 3 件を想起",
   "s4.flow3": "プロンプト",
@@ -218,7 +218,7 @@ const ja = {
   "manifest.dateLabel": "公開日",
   "manifest.dateVal": "2026年12月3日",
   "manifest.engineLabel": "オフラインエンジン",
-  "manifest.engineVal": "voicert-infer · 純 Rust",
+  "manifest.engineVal": "lumo-infer · 純 Rust",
   "manifest.licenseLabel": "ライセンス",
   "manifest.licenseVal": "BSL 1.1 → 2030-12-31 に Apache 2.0",
   "manifest.linksLabel": "その他のリンク",
@@ -231,7 +231,7 @@ const ja = {
   "sc.tag": "複雑なタスク · ライブデモ",
   "sc.titleA": "プロンプト1つ。",
   "sc.titleB": "リリース用ドシエ。",
-  "sc.desc": "v0.0.1 リリース前に、VoiceRT が自身のリポジトリを監査する様子をご覧ください。プランナーが Shell と Browser のスペシャリストに委任し、2つのポリシーゲートが承認を求め、マークダウンのドシエが保存されたランのカードに表示されます。",
+  "sc.desc": "v0.0.1 リリース前に、Lumo が自身のリポジトリを監査する様子をご覧ください。プランナーが Shell と Browser のスペシャリストに委任し、2つのポリシーゲートが承認を求め、マークダウンのドシエが保存されたランのカードに表示されます。",
   "sc.m1n": "47.6s",
   "sc.m1l": "実測の実行時間・ライブ録画",
   "sc.m2n": "2 + 2",
@@ -241,7 +241,7 @@ const ja = {
   "sc.step3": "承認",
   "sc.step4": "検証",
   "sc.step5": "ドシエ",
-  "sc.videoLabel": "VoiceRT 複雑タスクデモを再生",
+  "sc.videoLabel": "Lumo 複雑タスクデモを再生",
   "sc.caption": "ライブ録画 · HyDE Catppuccin Mocha テーマ",
   "sc.reelTag": "複雑タスクデモ",
 

@@ -10,7 +10,7 @@ import os
 
 from src.agent.memory import _safe_sid
 from src.agent.title import derive_title
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 from ..state import get_agent
 
@@ -39,7 +39,7 @@ def _sessions_base() -> str:
         base = getattr(get_agent().sessions, "sessions_dir", "") or ""
     except Exception:
         base = ""
-    return str(base or VoicertPaths.sessions_dir())
+    return str(base or LumoPaths.sessions_dir())
 
 
 def _cot_path(base: str, sid: str) -> str:

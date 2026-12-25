@@ -61,7 +61,7 @@ sessions/
 # secrets (API keys etc. — never commit)
 .env
 
-# local memory tiers (legacy repo-relative; now ~/.local/share/voicert)
+# local memory tiers (legacy repo-relative; now ~/.local/share/lumo)
 memory/
 
 # node app build outputs (rebuild with npm install && npm run build)

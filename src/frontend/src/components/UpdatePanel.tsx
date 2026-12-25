@@ -6,7 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Show, createSignal, onMount } from "solid-js";
 import { checkUpdate, type UpdateInfo } from "../api/client.js";
 
-const RELEASES = "https://github.com/Se00n00/VoiceRT/releases";
+const RELEASES = "https://github.com/Se00n00/Lumo/releases";
 
 export function UpdatePanel() {
   const [info, setInfo] = createSignal<UpdateInfo | null>(null);

@@ -55,7 +55,7 @@ REQUEST
 ```json
 {
   "type": "chat",
-  "text": "what is voicert",
+  "text": "what is lumo",
   "session_id": "ses_abc123"
 }
 ```

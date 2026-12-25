@@ -1,5 +1,5 @@
 /*
-Inline SVG icon sprite for the VoiceRT product page. Mounted once in the root
+Inline SVG icon sprite for the Lumo product page. Mounted once in the root
 layout; every component references symbols with <use href="#i-name">.
 */
 

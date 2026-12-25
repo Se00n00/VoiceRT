@@ -4,7 +4,7 @@
 //! Python reference to std-only Rust. Weights are converted lazily to f32
 //! safetensors by `tools/convert_kokoro.py`; inference never touches torch.
 //! Includes a compact English G2P fallback + embedded common-word lexicon.
-//! Used by the VoiceRT TTS leg through `KokoroModel::speak`.
+//! Used by the Lumo TTS leg through `KokoroModel::speak`.
 
 use std::collections::HashMap;
 use std::env;
@@ -4155,7 +4155,7 @@ impl KokoroModel {
     ///
     /// ..
     fn converted_dir() -> Result<PathBuf, String> {
-        if let Ok(dir) = env::var("VOICERT_KOKORO_CONVERTED_DIR") {
+        if let Ok(dir) = env::var("LUMO_KOKORO_CONVERTED_DIR") {
             if !dir.trim().is_empty() {
                 return Ok(PathBuf::from(dir));
             }
@@ -4195,7 +4195,7 @@ impl KokoroModel {
     ///
     /// ..
     fn snapshot_dir() -> Option<PathBuf> {
-        if let Ok(v) = env::var("VOICERT_KOKORO_SNAPSHOT") {
+        if let Ok(v) = env::var("LUMO_KOKORO_SNAPSHOT") {
             let p = PathBuf::from(v);
             if p.is_dir() {
                 return Some(p);
@@ -4270,7 +4270,7 @@ impl KokoroModel {
     ///
     /// ..
     fn converter_script() -> Option<PathBuf> {
-        if let Ok(p) = env::var("VOICERT_KOKORO_SCRIPT") {
+        if let Ok(p) = env::var("LUMO_KOKORO_SCRIPT") {
             let pb = PathBuf::from(p);
             if pb.is_file() {
                 return Some(pb);
@@ -4297,7 +4297,7 @@ impl KokoroModel {
     ///
     /// ..
     fn converter_python(script: &Path) -> String {
-        if let Ok(p) = env::var("VOICERT_PYTHON") {
+        if let Ok(p) = env::var("LUMO_PYTHON") {
             if !p.trim().is_empty() {
                 return p;
             }
@@ -4337,7 +4337,7 @@ impl KokoroModel {
             .arg(&script)
             .arg("--voice")
             .arg(voice)
-            .env("VOICERT_KOKORO_CONVERTED_DIR", converted_dir)
+            .env("LUMO_KOKORO_CONVERTED_DIR", converted_dir)
             .output()
             .map_err(|e| format!("failed to spawn {py}: {e}"))?;
         if !out.status.success() {

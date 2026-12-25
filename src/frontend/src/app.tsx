@@ -32,16 +32,16 @@ const newSessionId = () => `ses_${uid()}${uid().slice(0, 2)}`;
 const SAMPLE_SID = "sample";
 const SAMPLE_NAME = "Sample conversation";
 const FEEDBACK_URLS = {
-  bug: "https://github.com/Se00n00/VoiceRT/issues/new?template=bug_report.yml",
-  feature: "https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml",
+  bug: "https://github.com/Se00n00/Lumo/issues/new?template=bug_report.yml",
+  feature: "https://github.com/Se00n00/Lumo/issues/new?template=feature_request.yml",
 } as const;
 
 /** Saved visual mode (dark/light), migrating the legacy theme key. */
 function loadMode(): ModeName {
   try {
-    const saved = localStorage.getItem("voicert.mode");
+    const saved = localStorage.getItem("lumo.mode");
     if (saved === "dark" || saved === "light") return saved;
-    const legacy = localStorage.getItem("voicert.theme");
+    const legacy = localStorage.getItem("lumo.theme");
     if (legacy === "light") return "light";
   } catch {
     /* storage unavailable */
@@ -52,7 +52,7 @@ function loadMode(): ModeName {
 /** Saved theme id (Dither or hyde:<name>), migrating legacy custom themes. */
 function loadTheme(): ThemeId {
   try {
-    const saved = localStorage.getItem("voicert.theme");
+    const saved = localStorage.getItem("lumo.theme");
     if (saved === "dither" || saved === "monotonic") return "dither";
     if (saved === "hyde") return "hyde:";
     if (saved && saved.startsWith("hyde:")) return saved as ThemeId;
@@ -65,7 +65,7 @@ function loadTheme(): ThemeId {
 /** Saved HyDE wallpaper selection inside the chosen HyDE theme. */
 function loadHydeWallpaper(): string {
   try {
-    return localStorage.getItem("voicert.hydeWallpaper") ?? "";
+    return localStorage.getItem("lumo.hydeWallpaper") ?? "";
   } catch {
     return "";
   }
@@ -74,7 +74,7 @@ function loadHydeWallpaper(): string {
 /** Whether the first-run welcome tour was already finished or skipped. */
 function loadOnboarded(): boolean {
   try {
-    return localStorage.getItem("voicert.onboarded") === "1";
+    return localStorage.getItem("lumo.onboarded") === "1";
   } catch {
     return false;
   }
@@ -127,7 +127,7 @@ const PANEL_CONFIG: Record<BackPanelId, PanelConfig> = {
   pair: {
     icon: "qr-code",
     title: "Pair phone",
-    subtitle: "Scan once in VoiceRT on your phone · same Wi-Fi",
+    subtitle: "Scan once in Lumo on your phone · same Wi-Fi",
     widthClass: "max-w-2xl",
     bodyMaxClass: "max-h-[70vh]",
     outerMaxClass: "max-h-[78vh]",
@@ -160,7 +160,7 @@ const PANEL_CONFIG: Record<BackPanelId, PanelConfig> = {
 
 function storedModel(): string {
   try {
-    return localStorage.getItem("voicert.model") ?? "";
+    return localStorage.getItem("lumo.model") ?? "";
   } catch {
     return "";
   }
@@ -168,7 +168,7 @@ function storedModel(): string {
 
 function saveModel(name: string): void {
   try {
-    if (name) localStorage.setItem("voicert.model", name);
+    if (name) localStorage.setItem("lumo.model", name);
   } catch {
     /* ignore */
   }
@@ -180,7 +180,7 @@ type LocalHistory = { title: string; messages: { role: string; content: string }
 function loadLocalHistory(sid: string): LocalHistory | null {
   if (!sid || sid === SAMPLE_SID) return null;
   try {
-    const raw = localStorage.getItem(`voicert.history.${sid}`);
+    const raw = localStorage.getItem(`lumo.history.${sid}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LocalHistory>;
     if (!parsed || !Array.isArray(parsed.messages)) return null;
@@ -203,10 +203,10 @@ function saveLocalHistory(sid: string, title: string, msgs: Msg[]): void {
       .filter((m) => (m.who === "you" || m.who === "agent") && m.text.trim())
       .map((m) => ({ role: m.who === "you" ? "user" : "assistant", content: m.text }));
     if (messages.length === 0) {
-      localStorage.removeItem(`voicert.history.${sid}`);
+      localStorage.removeItem(`lumo.history.${sid}`);
       return;
     }
-    localStorage.setItem(`voicert.history.${sid}`, JSON.stringify({ title, messages }));
+    localStorage.setItem(`lumo.history.${sid}`, JSON.stringify({ title, messages }));
   } catch {
     /* storage full/blocked — keep the in-memory transcript */
   }
@@ -215,7 +215,7 @@ function saveLocalHistory(sid: string, title: string, msgs: Msg[]): void {
 function loadRecents(): Recent[] {
   const seed: Recent = { id: SAMPLE_SID, name: SAMPLE_NAME, ts: Date.now() };
   try {
-    const raw = JSON.parse(localStorage.getItem("voicert.recents") ?? "[]") as Recent[];
+    const raw = JSON.parse(localStorage.getItem("lumo.recents") ?? "[]") as Recent[];
     const list = Array.isArray(raw) ? raw.filter((r) => typeof r?.id === "string").slice(0, 20) : [];
     return list.some((r) => r.id === SAMPLE_SID) ? list : [seed, ...list].slice(0, 20);
   } catch {
@@ -419,22 +419,22 @@ export function App() {
   /** Apply a visual mode (dark / light). */
   function chooseMode(next: ModeName): void {
     setMode(next);
-    persistAppearance("voicert.mode", next);
+    persistAppearance("lumo.mode", next);
   }
 
   /** Apply a theme: Dither or one installed HyDE theme. */
   function chooseTheme(next: ThemeId): void {
     const previous = theme();
     setTheme(next);
-    persistAppearance("voicert.mode", mode());
-    persistAppearance("voicert.theme", next);
+    persistAppearance("lumo.mode", mode());
+    persistAppearance("lumo.theme", next);
     if (next.startsWith("hyde:")) {
       const catalog = hydeCatalog();
       const entry = catalog?.themes.find((item) => item.name === hydeThemeName(next));
       if (entry && previous !== next) {
         const wall = entry.activeWallpaper || entry.wallpapers[0] || "";
         setHydeWallpaper(wall);
-        persistAppearance("voicert.hydeWallpaper", wall);
+        persistAppearance("lumo.hydeWallpaper", wall);
       }
       if (!catalog) void refreshHyde();
     }
@@ -453,7 +453,7 @@ export function App() {
       catalog.themes[0]!;
     if (theme() !== hydeThemeId(entry.name)) {
       setTheme(hydeThemeId(entry.name));
-      persistAppearance("voicert.theme", hydeThemeId(entry.name));
+      persistAppearance("lumo.theme", hydeThemeId(entry.name));
     }
     const storedWall = hydeWallpaper();
     const nextWall = entry.wallpapers.includes(storedWall)
@@ -461,14 +461,14 @@ export function App() {
       : entry.activeWallpaper || entry.wallpapers[0] || "";
     if (nextWall !== storedWall) {
       setHydeWallpaper(nextWall);
-      persistAppearance("voicert.hydeWallpaper", nextWall);
+      persistAppearance("lumo.hydeWallpaper", nextWall);
     }
   }
 
   /** Pick one wallpaper inside the selected HyDE theme. */
   function chooseHydeWallpaper(name: string): void {
     setHydeWallpaper(name);
-    persistAppearance("voicert.hydeWallpaper", name);
+    persistAppearance("lumo.hydeWallpaper", name);
   }
 
   /** Resolved HyDE theme + wallpaper for rendering the HyDE theme. */
@@ -518,7 +518,7 @@ export function App() {
   function finishOnboarding(): void {
     setOnboardingOpen(false);
     try {
-      localStorage.setItem("voicert.onboarded", "1");
+      localStorage.setItem("lumo.onboarded", "1");
     } catch {
       /* storage unavailable — still closed for this session */
     }
@@ -544,7 +544,7 @@ export function App() {
     setRecents((rs) => {
       const next = [{ id, name, ts: Date.now() }, ...rs.filter((r) => r.id !== id)].slice(0, 20);
       try {
-        localStorage.setItem("voicert.recents", JSON.stringify(next));
+        localStorage.setItem("lumo.recents", JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -1211,7 +1211,7 @@ export function App() {
     const payload: OpenCodeMessage[] = [
       {
         role: "system",
-        content: "You are VoiceRT, a concise, helpful assistant. Answer clearly in plain markdown and stay focused on the user's request.",
+        content: "You are Lumo, a concise, helpful assistant. Answer clearly in plain markdown and stay focused on the user's request.",
       },
       ...history.slice(-24),
     ];
@@ -1591,7 +1591,7 @@ export function App() {
     sock.close();
   });
   createEffect(() => {
-    document.title = `VoiceRT — ${sessionName()}`;
+    document.title = `Lumo — ${sessionName()}`;
   });
   // Keep the session in the URL path (?sid=...) on every switch.
   createEffect(() => {

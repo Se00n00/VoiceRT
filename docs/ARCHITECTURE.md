@@ -1,4 +1,4 @@
-# ARCHITECTURE — VoiceRT voice-pipeline (single file)
+# ARCHITECTURE — Lumo lumo (single file)
 
 System design, component contracts, and dependency rules. DOCUMENTS
 the current code — nothing here is a proposal unless labeled
@@ -6,7 +6,7 @@ the current code — nothing here is a proposal unless labeled
 
 ## 1. System purpose and scope
 
-VoiceRT is a local-first voice agent: microphone audio in, spoken
+Lumo is a local-first voice agent: microphone audio in, spoken
 audio out, with a tool-using agent in the middle. One 4GB laptop GPU
 runs the whole stack (measured: 551ms fast-path turn end-to-end).
 Cloud chat models are supported as backends, but the default path is
@@ -37,7 +37,7 @@ flowchart TB
         STT[stt.py → RustWhisperLeg]
         LLM[llm.py → RustQwenLeg / RustBonsaiLeg]
         TTS[tts.py → RustKokoroLeg]
-        RUST[rust_engine.py → voicert-infer serve]
+        RUST[rust_engine.py → lumo-infer serve]
         PROV[provider.py: 9 cloud backends]
         LC[chat_model.py: LangChain face]
     end
@@ -81,18 +81,18 @@ flowchart LR
   lives in `SessionMiddleware`; memory and turn context are middleware too.
 - Cloud backends skip `LlmModel`: the harness holds a stock
   LangChain chat model from `provider.ChatModel.get` instead.
-- Sessions persist as `~/.local/share/voicert/sessions/*.json`;
+- Sessions persist as `~/.local/share/lumo/sessions/*.json`;
   RAM windows are the live source of truth.
 
 ## 4. External dependencies, model runtimes, hardware
 
 | Area | Verified fact |
 |---|---|
-| Runtime | Python 3.13.12, pydantic 2.13.5, Rust 1.99 (`voicert-infer` pure-Rust offline engine); torch CPU stays only for Silero VAD/audio |
+| Runtime | Python 3.13.12, pydantic 2.13.5, Rust 1.99 (`lumo-infer` pure-Rust offline engine); torch CPU stays only for Silero VAD/audio |
 | Agent framework | deepagents 0.7.16 over langgraph 1.2.11, langchain-core 1.6.10 |
 | Server | FastAPI 0.141.1 + uvicorn, one backend on `:8004` (`src/server/__main__.py`, 10 routers) |
 | Desktop | Tauri + SolidJS 1.9.12, HTTP/WS to `127.0.0.1:8004`, no Tauri commands (pure fetch client) |
-| Local legs | Silero VAD (CPU ONNX); pure-Rust `voicert-infer` sidecar: Whisper-base STT, Kokoro-82M TTS, Qwen3-0.6B LLM, Bonsai 2 27B PTQ1_0 GGUF |
+| Local legs | Silero VAD (CPU ONNX); pure-Rust `lumo-infer` sidecar: Whisper-base STT, Kokoro-82M TTS, Qwen3-0.6B LLM, Bonsai 2 27B PTQ1_0 GGUF |
 | Cloud legs | opencode/github_copilot/groq/gemini/anthropic/openai/openrouter/deepseek/openai_compat via LangChain provider packages, local login auto-discovery, in-app GitHub Copilot OAuth device login, browser key-page links, and BYOK (`OPENAI_COMPAT_*` env) |
 | Secrets | explicit arg → env → OS keychain (`src/agent/keystore.py`) → repo `.env`; `/keys` bridge routes |
 | Hardware bound | 4GB target; offline legs run on CPU/RAM via the Rust engine, with preflight RAM checks (`src/models/runtime/guard.py`); cloud profiles need no local weights |
@@ -107,7 +107,7 @@ flowchart LR
 | `LongRunningAgent` (`src/agent/long_running/agent.py`) | model legs, stores, public entries; turn work in `TurnRunner` + services | text → reply str / events | `ValueError` empty; down-notice; `TurnBoxError` inside box only |
 | `CascadePipeline` (`src/agent/voice_agent/cascade.py`) | VAD/STT/LLM/TTS voice turns | wav → wav + node timings | leg failures as events |
 | `LlmModel` (`src/models/llm.py`) | local LLM facade, template extraction | msgs → `LlmResult(text, tool_calls, ttft, tps)` | `SystemExit` on cloud backend / sick driver |
-| `voicert-infer` + `rust_engine.py` (`src/models/inference/`) | pure-Rust offline legs (Whisper, Kokoro, Qwen3, Bonsai GGUF) over one JSON-lines sidecar | ids/audio/text → text/audio | `RuntimeError` with stderr tail |
+| `lumo-infer` + `rust_engine.py` (`src/models/inference/`) | pure-Rust offline legs (Whisper, Kokoro, Qwen3, Bonsai GGUF) over one JSON-lines sidecar | ids/audio/text → text/audio | `RuntimeError` with stderr tail |
 | `ChatModel` (`src/models/provider.py`) | 9 cloud backends, discovery + key/model save | ids → LC chat model | `SystemExit` missing key; `ValueError` unknown backend |
 | `LocalChatModel` (`src/models/chat_model.py`) | LC face, verbatim tool calls | LC msgs → `AIMessage` | never raises on model content |
 | `engine/` | audio resample, streaming, engine sessions | wav/tokens → wav/tokens | thin helpers, caller-handled |
@@ -126,7 +126,7 @@ queue); the Rust sidecar serves one request at a time over JSON-lines RPC.
 
 Verified (read the file): entry command and `:8004` single backend;
 10 routers; Tauri pure-fetch client; all leg classes and backends;
-pure-Rust `voicert-infer` wiring for qwen/whisper/kokoro/bonsai; RAM
+pure-Rust `lumo-infer` wiring for qwen/whisper/kokoro/bonsai; RAM
 preflight table; keychain→`.env` chain; cloud discovery + BYOK status
 (`/keys`, `/model`); front-model removal (no `front_llm`/`delegate_cfg`
 in code). Live smoke checks on this box: Qwen and Whisper parity, Kokoro

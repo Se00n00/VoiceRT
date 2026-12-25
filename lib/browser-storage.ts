@@ -1,5 +1,5 @@
 /*
-localStorage boundary helpers for the VoiceRT product page. Keeps private
+localStorage boundary helpers for the Lumo product page. Keeps private
 mode and quota failures from breaking theme or language persistence.
 */
 

@@ -1,5 +1,5 @@
 /*
-Concept slide for the VoiceRT sticky tour: the three concept statements and
+Concept slide for the Lumo sticky tour: the three concept statements and
 the theme-aware Paper / Midnight palette swatches.
 */
 

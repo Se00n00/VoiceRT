@@ -1,4 +1,4 @@
-//! VoiceRT pure-Rust local inference engine.
+//! Lumo pure-Rust local inference engine.
 //!
 //! Modules implement one offline leg each over shared tensor/HF helpers:
 //! `qwen` (small LLM), `whisper` (STT), `kokoro` (TTS), `bonsai` (big LLM).

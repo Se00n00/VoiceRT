@@ -22,7 +22,7 @@ export function CustomProviderPick(props: {
   const [stored, setStored] = createSignal<Record<string, boolean>>({});
   const [selected, setSelected] = createSignal<string | null>((() => {
     try {
-      return localStorage.getItem("voicert.customProvider") ?? null;
+      return localStorage.getItem("lumo.customProvider") ?? null;
     } catch {
       return null;
     }
@@ -70,7 +70,7 @@ export function CustomProviderPick(props: {
     setInput("");
     setNote("");
     try {
-      localStorage.setItem("voicert.customProvider", name);
+      localStorage.setItem("lumo.customProvider", name);
     } catch {
       /* ignore */
     }

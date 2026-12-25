@@ -28,7 +28,7 @@ import time
 from engine.session import new_session_id as _new_session_id
 
 from src.agent.budget import estimate_tokens
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 try:
     from langchain_core.chat_history import BaseChatMessageHistory
@@ -277,7 +277,7 @@ class JsonSessionMemory(LangChainSessionMemory):
 
     def __init__(self, sessions_dir: str = "", **kw):
         super().__init__(**kw)
-        self.sessions_dir = str(sessions_dir or VoicertPaths.sessions_dir())
+        self.sessions_dir = str(sessions_dir or LumoPaths.sessions_dir())
 
     # -- persistence --------------------------------------------------
     def _path_locked(self, sid: str) -> str:
@@ -301,9 +301,9 @@ class JsonSessionMemory(LangChainSessionMemory):
         except Exception:
             pass
         try:
-            from src.agent.store import VoicertStore
+            from src.agent.store import LumoStore
 
-            VoicertStore().save_session(
+            LumoStore().save_session(
                 str(sid),
                 [_to_dict(m) for m in self._data[sid].messages],
                 str(self._titles.get(sid, "") or ""),
@@ -330,9 +330,9 @@ class JsonSessionMemory(LangChainSessionMemory):
 
     def _load_locked(self, sid: str, now: float) -> "LCSessionHistory | None":
         try:
-            from src.agent.store import VoicertStore
+            from src.agent.store import LumoStore
 
-            store = VoicertStore()
+            store = LumoStore()
             hit = store.load_session(str(sid))
             if hit and isinstance(hit.get("messages"), list) and hit["messages"]:
                 at = float(hit.get("at", 0.0) or 0.0)

@@ -1,8 +1,8 @@
 {
-  "name": "voicert-tauri",
+  "name": "lumo-tauri",
   "version": "0.0.1",
   "private": true,
-  "description": "VoiceRT desktop shell: Tauri window plus bundled src.server backend on :8004.",
+  "description": "Lumo desktop shell: Tauri window plus bundled src.server backend on :8004.",
   "type": "module",
   "scripts": {
     "dev": "vite",

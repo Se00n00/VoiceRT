@@ -35,7 +35,7 @@ export default function SiteFooter({ t, onNavigateTop }: SiteFooterProps): JSX.E
             </g>
           </svg>
           <div>
-            <strong>VoiceRT</strong>
+            <strong>Lumo</strong>
             <p>{t("footer.tagline")}</p>
           </div>
         </div>
@@ -49,7 +49,7 @@ export default function SiteFooter({ t, onNavigateTop }: SiteFooterProps): JSX.E
       <div className="footer-bottom mono">
         <span>{t("footer.built")}</span>
         <span>{t("footer.license")}</span>
-        <span>© 2026 VoiceRT</span>
+        <span>© 2026 Lumo</span>
         <a className="foot-top" href="#reel" onClick={handleTop}>
           <span>{t("footer.top")}</span>
           <svg className="icon" aria-hidden="true">

@@ -7,7 +7,7 @@ Moved here from ``src.models.llm`` so every local/cloud leg and every caller
 
 __all__ = ["SYSTEM_PROMPT", "WORKER_STANCE"]
 
-SYSTEM_PROMPT = "You are VoiceRT, a local voice assistant. Reply in one short spoken sentence."
+SYSTEM_PROMPT = "You are Lumo, a local voice assistant. Reply in one short spoken sentence."
 
 WORKER_STANCE = (
     "You are the user's own local agent, running on their machine at "

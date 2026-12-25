@@ -1,5 +1,5 @@
 /*
-Spanish (es) locale for the VoiceRT product page. Flat key -> text map with
+Spanish (es) locale for the Lumo product page. Flat key -> text map with
 the same keys as en.ts, checked against TranslationKey.
 */
 
@@ -21,7 +21,7 @@ const es = {
   "hero.kicker": "Harness de agente de voz",
   "hero.taglineA": "Habla. Lo piensa.",
   "hero.taglineB": "Hecho.",
-  "hero.lede": "VoiceRT convierte tu voz en trabajo terminado. Un bucle de voz de menos de un segundo, un harness de agente con 28 herramientas y memoria que permanece — en tu propia máquina o con los modelos en la nube que ya usas.",
+  "hero.lede": "Lumo convierte tu voz en trabajo terminado. Un bucle de voz de menos de un segundo, un harness de agente con 28 herramientas y memoria que permanece — en tu propia máquina o con los modelos en la nube que ya usas.",
   "hero.ctaPrimary": "Descargar v0.0.1",
   "hero.ctaSecondary": "Ver el reel de funciones",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
@@ -45,7 +45,7 @@ const es = {
   "reel.label": "Reel de funciones",
   "reel.preview": "Vista previa en vivo",
   "shot.caption": "Captura real de la app",
-  "shot.alt": "Captura de la aplicación de escritorio VoiceRT",
+  "shot.alt": "Captura de la aplicación de escritorio Lumo",
   "reel.deviceLabel": "Dispositivo de vista previa",
   "reel.desktop": "Escritorio",
   "reel.mobile": "Móvil",
@@ -96,7 +96,7 @@ const es = {
 
   "f4.tag": "Memoria",
   "f4.title": "Memoria que se acumula.",
-  "f4.desc": "Una ventana de trabajo de 20 turnos, un almacén vectorial episódico y un archivo de hechos editable. VoiceRT recuerda proyectos, preferencias y decisiones entre sesiones.",
+  "f4.desc": "Una ventana de trabajo de 20 turnos, un almacén vectorial episódico y un archivo de hechos editable. Lumo recuerda proyectos, preferencias y decisiones entre sesiones.",
   "f4.m1n": "L1 · L2 · L3",
   "f4.m1l": "memoria de trabajo, episódica y semántica",
   "f4.m2n": "3 recuerdos",
@@ -158,7 +158,7 @@ const es = {
   "s4.l2": "L2 · EPISÓDICA",
   "s4.l2v": "«Prefiere pnpm a npm»",
   "s4.l3": "L3 · HECHOS",
-  "s4.l3v": "Proyecto: VoiceRT · Zona: Europe/Berlin",
+  "s4.l3v": "Proyecto: Lumo · Zona: Europe/Berlin",
   "s4.flow1": "SQLite",
   "s4.flow2": "RECUERDO TOP-3",
   "s4.flow3": "PROMPT",
@@ -218,7 +218,7 @@ const es = {
   "manifest.dateLabel": "Publicado",
   "manifest.dateVal": "3 dic 2026",
   "manifest.engineLabel": "Motor sin conexión",
-  "manifest.engineVal": "voicert-infer · Rust puro",
+  "manifest.engineVal": "lumo-infer · Rust puro",
   "manifest.licenseLabel": "Licencia",
   "manifest.licenseVal": "BSL 1.1 → Apache 2.0 el 31-12-2030",
   "manifest.linksLabel": "En otros sitios",
@@ -231,7 +231,7 @@ const es = {
   "sc.tag": "Tarea compleja · demo en vivo",
   "sc.titleA": "Un prompt.",
   "sc.titleB": "Un dosier de lanzamiento.",
-  "sc.desc": "Mira a VoiceRT auditar su propio repositorio antes de lanzar v0.0.1. El planificador delega en los especialistas Shell y Browser, dos puertas de política piden aprobación y un dosier en markdown queda en una tarjeta persistente.",
+  "sc.desc": "Mira a Lumo auditar su propio repositorio antes de lanzar v0.0.1. El planificador delega en los especialistas Shell y Browser, dos puertas de política piden aprobación y un dosier en markdown queda en una tarjeta persistente.",
   "sc.m1n": "47.6s",
   "sc.m1l": "ejecución real grabada en vivo",
   "sc.m2n": "2 + 2",
@@ -241,7 +241,7 @@ const es = {
   "sc.step3": "Aprobar",
   "sc.step4": "Verificar",
   "sc.step5": "Dosier",
-  "sc.videoLabel": "Reproducir la demo de tarea compleja de VoiceRT",
+  "sc.videoLabel": "Reproducir la demo de tarea compleja de Lumo",
   "sc.caption": "Grabado en vivo · tema HyDE Catppuccin Mocha",
   "sc.reelTag": "Demo de tarea compleja",
 

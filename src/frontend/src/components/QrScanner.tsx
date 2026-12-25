@@ -120,7 +120,7 @@ export function QrScanner(props: { onResult: (text: string) => void; onClose: ()
         </Show>
       </div>
       <p class="mx-auto max-w-sm pt-3 text-center text-[11px] text-white/45">
-        Point at the QR code shown in VoiceRT on your PC (Settings → Pair phone). The code works
+        Point at the QR code shown in Lumo on your PC (Settings → Pair phone). The code works
         once and expires in 5 minutes.
       </p>
     </div>

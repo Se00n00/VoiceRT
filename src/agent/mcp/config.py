@@ -1,7 +1,7 @@
 """MCP server configs from YAML (the one sanctioned YAML in new code).
 
 Selection order: explicit path > ``$MCP_CONFIG`` > XDG
-``~/.config/voicert/mcp.yaml`` > bundled voice-tools fallback (file absent).
+``~/.config/lumo/mcp.yaml`` > bundled voice-tools fallback (file absent).
 
 :func:`load_connections` returns ``(connections, tool_name_prefix)``
 ready for ``MultiServerMCPClient``. Secrets never live in the YAML —
@@ -31,9 +31,9 @@ def repo_root() -> Path:
 
 
 def default_config_path() -> str:
-    from src.paths import VoicertPaths
+    from src.paths import LumoPaths
 
-    return VoicertPaths.mcp_path()
+    return LumoPaths.mcp_path()
 
 
 def resolve_config_path(explicit=None) -> str | None:

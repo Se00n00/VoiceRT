@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "VoiceRT is a localhost client: window controls plus opening feedback links.",
+  "description": "Lumo is a localhost client: window controls plus opening feedback links.",
   "windows": ["main"],
   "permissions": ["core:window:allow-show", "core:window:allow-close", "core:window:allow-minimize", "core:window:allow-is-fullscreen", "core:window:allow-set-fullscreen", "core:window:allow-is-maximized", "core:window:allow-maximize", "core:window:allow-unmaximize", "opener:default"]
 }

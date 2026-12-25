@@ -7,7 +7,7 @@ the `use_paged` / `llm_paged*` flags and the `paged_attention` kernel.
 
 Triton/torch inference legs and llama.cpp sidecars are retired; offline
 compute now runs in the pure-Rust `src/models/inference/` engine
-(`voicert-infer serve`), one request at a time over JSON-lines RPC. The last
+(`lumo-infer serve`), one request at a time over JSON-lines RPC. The last
 measured legacy numbers stay in [README Benchmarks](../../README.md)
 and [benchmarks.md](../benchmarks.md) for history. Numbering kept so
 the series index does not shift.

@@ -41,7 +41,7 @@ models start rambling.
 
 ## 5.3 Backends
 
-Offline legs run in the pure-Rust `voicert-infer` crate
+Offline legs run in the pure-Rust `lumo-infer` crate
 (`src/models/inference/`): `qwen` (Qwen3-0.6B), `whisper` (Whisper-base),
 `kokoro` (Kokoro-82M), and `bonsai` (Ternary Bonsai 2 27B GGUF, PTQ1_0).
 They share one persistent `serve` sidecar (JSON-lines RPC) and run on
@@ -60,7 +60,7 @@ Kokoro inference now in Rust.
 
 `LlmModel.assert_ready_leg` is the backend-aware gate used by evals and
 benchmarks. For `qwen` and `bonsai` it constructs the Rust leg and checks the
-shared `voicert-infer` sidecar answers `ping`; the legacy CUDA check remains
+shared `lumo-infer` sidecar answers `ping`; the legacy CUDA check remains
 only for retired GPU weight legs, so a missing Rust binary fails fast with a
 clear build hint instead of silently falling back.
 

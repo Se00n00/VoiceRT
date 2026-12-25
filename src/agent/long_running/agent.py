@@ -30,14 +30,14 @@ from src.app_config import AppConfig
 from src.models.chat_model import LocalChatModel
 from src.models.llm import LlmConfig, LlmModel
 from src.models.provider import ChatModel
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 __all__ = ["LongRunningAgent", "LongRunningConfig"]
 
 
 def _data_dir() -> str:
     """Local data dir (XDG), shared with the rest of the app."""
-    return VoicertPaths.data_dir()
+    return LumoPaths.data_dir()
 
 
 class LongRunningConfig(BaseModel):

@@ -1,8 +1,8 @@
-<img src="docs/misc/VoiceRT.png">
+<img src="docs/misc/Lumo.png">
 
 ---
 
-<img src="docs/app.png" alt="VoiceRT desktop app">
+<img src="docs/app.png" alt="Lumo desktop app">
 
 <p align="center">
   <a href="https://x.com/Se00n001">
@@ -11,7 +11,7 @@
   <a href="docs/README.md">
     <img src="https://img.shields.io/badge/Documentations-FF6F00?style=flat&logo=readthedocs&logoColor=white" alt="Docs">
   </a>
-  <a href="https://github.com/Se00n00/VoiceRT/releases">
+  <a href="https://github.com/Se00n00/Lumo/releases">
     <img src="https://img.shields.io/badge/Release-8E24AA?style=flat&logo=github&logoColor=white" alt="Release">
   </a>
   <a href="docs/guide.md">
@@ -21,7 +21,7 @@
 
 ___
 
-VoiceRT is a real-time voice agent for one small GPU — mic in, VAD → STT → LLM → TTS out in ≈0.5–1.0 s, local or cloud.
+Lumo is a real-time voice agent for one small GPU — mic in, VAD → STT → LLM → TTS out in ≈0.5–1.0 s, local or cloud.
 One planner runs the agentic loop, handing steps to tag-narrowed specialists on the same model.
 Sessions persist, memory compounds, and the local path fits a 4GB card.
 A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the loop on your machine.
@@ -118,7 +118,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
   ┌────────────────────┐                 │ hist newest-first    │
   │ L3 FACTS s-P-o     │ ──────────────▶ │ + CWD trailer        │
   └────────────────────┘ [User facts]    └──────────────────────┘
-  L2 = ~/.local/share/voicert/memory/episodic.db - L3 = .../memory/facts.md (newer wins)
+  L2 = ~/.local/share/lumo/memory/episodic.db - L3 = .../memory/facts.md (newer wins)
 
   TURNS - middleware in order, then pack
   ┌──────────┐    ┌────────────┐    ┌────────────┐    ┌─────────────┐
@@ -150,7 +150,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
   LLM  bonsai      Ternary-Bonsai-2-27B PTQ1_0 GGUF, pure-Rust CPU/RAM ← the worker
   TTS  —           Kokoro-82M, pure-Rust CPU/RAM
 
-  All offline legs share one persistent `voicert-infer serve` sidecar
+  All offline legs share one persistent `lumo-infer serve` sidecar
   (`src/models/inference/`, JSON-lines RPC); cloud profiles need no weights.
   The local engine runs process-at-a-time over its resident model slots.
 
@@ -171,7 +171,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 ## Feedback
 
 - **In the app:** open **Settings → Feedback** to report a bug or request a feature.
-- **From GitHub:** [Open a bug report](https://github.com/Se00n00/VoiceRT/issues/new?template=bug_report.yml) or [request a feature](https://github.com/Se00n00/VoiceRT/issues/new?template=feature_request.yml).
+- **From GitHub:** [Open a bug report](https://github.com/Se00n00/Lumo/issues/new?template=bug_report.yml) or [request a feature](https://github.com/Se00n00/Lumo/issues/new?template=feature_request.yml).
 - **Need help?** Read the [docs](docs/README.md) or [ask on X](https://x.com/Se00n001).
 
 ## Changelog
@@ -180,7 +180,7 @@ A Tauri desktop client, FastAPI backend, and XDG-managed local state keep the lo
 
 - **Voice** — four-leg Silero VAD → Whisper-base STT → LLM → Kokoro-82M TTS loop with clause-streamed audio, 54 voices across 9 languages, full-duplex WebRTC calls, barge-in, and a fast single-shot lane measured at 551 ms TTFA on a 4 GB laptop GPU.
 - **Agent harness** — one planner with tag-narrowed specialists, 10 middleware layers, 28 MCP tools behind deny/confirm gates, Docker turn sandboxing, and three-tier L1/L2/L3 memory with SQLite sessions.
-- **Models** — pure-Rust offline engine (`voicert-infer`) for Whisper-base, Kokoro-82M, Qwen3-0.6B and Bonsai 2 27B PTQ1_0, cloud provider auto-discovery + in-app GitHub OAuth device login + BYOK for nine providers, live hot-swap, and OS-keychain API keys.
+- **Models** — pure-Rust offline engine (`lumo-infer`) for Whisper-base, Kokoro-82M, Qwen3-0.6B and Bonsai 2 27B PTQ1_0, cloud provider auto-discovery + in-app GitHub OAuth device login + BYOK for nine providers, live hot-swap, and OS-keychain API keys.
 - **Desktop & packaging** — Tauri 2 app on `:8004` with dictation, metrics, sessions, and a WebRTC overlay; relocatable CPython 3.12 runtime and native Linux AppImage / `.deb` / `.rpm`, macOS (Apple silicon) `.dmg`, and Windows `.exe` installers, plus an unsigned iOS `.ipa` and Android source build.
 - **License** — source-available under the Business Source License 1.1, converting to Apache 2.0 on 2030-12-31.
 

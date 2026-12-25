@@ -1,11 +1,11 @@
-# VoiceRT — full guide
+# Lumo — full guide
 
 **Full voice loop — speech in, speech out — on a single 4GB laptop GPU.** Mic/wav → text → reply → voice in ≈0.5–1.0 s, no cloud.
 
 ## Run in 2 minutes
 
 ```bash
-cd VoiceAgent/voice-pipeline
+cd VoiceAgent/lumo
 uv sync                                  # pinned CUDA torch + all deps
 PYTHONPATH=. uv run python -m src.setup             # config files, dirs, session store
 PYTHONPATH=. uv run python -m src.models.download   # first time: ~5GB weights
@@ -47,7 +47,7 @@ Docs: [`architecture/`][arch-index] · [`capacity.md`](capacity.md) · [`benchma
 
 Offline compute lives only in `src/models/inference/` (`qwen`, `whisper`,
 `kokoro`, `bonsai`). Python facades talk to one persistent
-`voicert-infer serve` subprocess over JSON-lines RPC
+`lumo-infer serve` subprocess over JSON-lines RPC
 (`src/models/rust_engine.py`). Weights are fetched keylessly from HuggingFace
 via `src/models/catalog.py`; cloud profiles live in `src/models/provider.py`
 with local login discovery (`src/models/integrations.py`), in-app GitHub
@@ -60,7 +60,7 @@ and config.
 ### Project structure
 
 ```
-voice-pipeline/
+lumo/
 ├── src/
 │   ├── main.py              # VoiceAgent entry points
 │   ├── long_running/        # agent.py + prompts/ + AGENTS.md
@@ -97,7 +97,7 @@ voice-pipeline/
 │   │       └── ShellUse.py  # shell tool
 │   ├── models/
 │   │   ├── llm.py           # LlmModel: Qwen + Bonsai Rust legs
-│   │   ├── rust_engine.py   # voicert-infer sidecar client + leg facades
+│   │   ├── rust_engine.py   # lumo-infer sidecar client + leg facades
 │   │   ├── inference/       # pure-Rust crate: qwen, whisper, kokoro, bonsai
 │   │   ├── catalog.py       # HF model packs + download jobs
 │   │   ├── download.py      # CLI weight fetcher
@@ -240,7 +240,7 @@ voice-pipeline/
 │   ├── ARCHITECTURE.md      # current architecture
 │   ├── misc/
 │   │   ├── MODEL.md         # model notes
-│   │   └── VoiceRT.png      # README banner
+│   │   └── Lumo.png      # README banner
 │   ├── plans/
 │   │   └── gpu-memory-guard.md  # VRAM guard plan
 │   └── architecture/
@@ -252,7 +252,7 @@ voice-pipeline/
 │       ├── 05-models.md     # models doc
 │       ├── 06-processes.md  # processes doc
 │       └── 07-inference.md  # inference doc
-├── sessions/                # legacy local state (now ~/.local/share/voicert)
+├── sessions/                # legacy local state (now ~/.local/share/lumo)
 ├── third_party/             # vendored deps
 ├── test.py                  # smoke test
 ├── PLAN.md                  # plan notes
@@ -436,7 +436,7 @@ qwen       8K     256         256     ~4K
 ```
 
 `pack_prompt` cuts obs → history, never system/facts. L1 window, L2
-episodic (`~/.local/share/voicert/memory/episodic.db`), L3 facts (`.../memory/facts.md`) distill
+episodic (`~/.local/share/lumo/memory/episodic.db`), L3 facts (`.../memory/facts.md`) distill
 from packed context — see PLAN.md (local-only).
 
 ## Benchmarks — RTX 3050 Laptop 4GB (historical, pre-Rust engine)
@@ -451,7 +451,7 @@ were not re-run: kernel microbenches need a long exclusive GPU session,
 and the concurrency/cost tables are a Qwen2.5-era reference stack. Engine
 benches were re-run 2026-10-03 after the `src.inference` parser fix.
 
-All commands assume `PYTHONPATH=.` from inside `voice-pipeline/`.
+All commands assume `PYTHONPATH=.` from inside `lumo/`.
 
 ### Reproduce
 
@@ -721,10 +721,10 @@ First boot warms legs (~1-2 min). Headphones (or speakers down) avoid the mic re
 On quit (`ctrl+c` or `/quit`) a farewell card prints a two-word name for the session and the command to resume it:
 
 ```bash
-voicert -s ses_f09c7b175ffews1QW321k2D9An
+lumo -s ses_f09c7b175ffews1QW321k2D9An
 ```
 
-Session ids are `ses_` + 26 base62 chars, written to `~/.local/share/voicert/sessions/<id>.json`, so a resume survives a restart of both the app and the backend. `voicert -s <id>` also accepts a bare id (no prefix); anything that isn't 6–64 alphanumerics is rejected.
+Session ids are `ses_` + 26 base62 chars, written to `~/.local/share/lumo/sessions/<id>.json`, so a resume survives a restart of both the app and the backend. `lumo -s <id>` also accepts a bare id (no prefix); anything that isn't 6–64 alphanumerics is rejected.
 
 ### Monotonic shades
 
@@ -757,7 +757,7 @@ deny-list + `y/n` confirm stay on top. `read`/`write`/`edit`/`grep`/
 `list` stay host-side on the same tree. `exec` and `python_exec` run
 containerized (`VOICE_SANDBOX_CONTAINER` switches `python_exec` from
 host `sys.executable` to `docker exec`). Sessions persist globally in
-`~/.local/share/voicert/sessions/<id>.json` regardless of where the turn runs.
+`~/.local/share/lumo/sessions/<id>.json` regardless of where the turn runs.
 
 Image policy: one pinned global image, `python:3.12-slim` (needs
 `bash`, `python3`, GNU `timeout`) — never one image per session. Images

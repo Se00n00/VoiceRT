@@ -1,5 +1,5 @@
 /*
-Next.js configuration for the VoiceRT product page. Serves long-lived font
+Next.js configuration for the Lumo product page. Serves long-lived font
 and static asset caching plus baseline security headers.
 */
 

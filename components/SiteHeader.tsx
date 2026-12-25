@@ -1,7 +1,7 @@
 "use client";
 
 /*
-Sticky site header for the VoiceRT product page: brand, tour phase links,
+Sticky site header for the Lumo product page: brand, tour phase links,
 language listbox, theme toggle and download action. Header scroll state is
 driven by classes on this element's DOM node.
 */
@@ -108,7 +108,7 @@ export default function SiteHeader({
 
   return (
     <header className="site-header" ref={headerRef}>
-      <a className="brand" href="#reel" aria-label="VoiceRT — home" onClick={handleNavigate(PHASE.overview)}>
+      <a className="brand" href="#reel" aria-label="Lumo — home" onClick={handleNavigate(PHASE.overview)}>
         <svg className="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
           <rect className="mark-bg" x="0" y="0" width="64" height="64" rx="16" />
           <g className="mark-bars">
@@ -119,7 +119,7 @@ export default function SiteHeader({
             <rect x="46" y="25" width="5" height="14" rx="2.5" />
           </g>
         </svg>
-        <span className="brand-word">VoiceRT</span>
+        <span className="brand-word">Lumo</span>
         <span className="brand-ver mono">v0.0.1</span>
       </a>
 

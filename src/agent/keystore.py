@@ -11,7 +11,7 @@ fallback. Writes fail loudly when no OS store is reachable.
 import os
 import re
 
-SERVICE = "VoiceRT"
+SERVICE = "Lumo"
 """Keychain service namespace; every account below lives under it."""
 
 _ACCOUNT_RE = re.compile(r"[a-z0-9_]{1,64}")

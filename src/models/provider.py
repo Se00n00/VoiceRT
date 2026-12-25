@@ -5,7 +5,7 @@ contract, dependencies, who calls it: ChatModel.get(backend) returns a
 LangChain BaseChatModel with key from arg/env/keychain/.env and model
 from arg/global-file/.env/builtin; is_cloud_backend gates the switch
 and chat_text flattens replies; defaults live in
-~/.config/voicert/models.yaml seeded on first start and edited via
+~/.config/lumo/models.yaml seeded on first start and edited via
 save_model, keys via save_key into .env; depends on langchain provider
 packages, python-dotenv and src.agent.keystore + src.app_config; used
 by VoiceAgent, eval instead of branching inline.
@@ -24,7 +24,7 @@ from langchain_openai import ChatOpenAI
 from src.agent.keystore import get_secret, has_secret
 from src.app_config import AppConfig
 from src.models import integrations
-from src.setup import VoicertSetup
+from src.setup import LumoSetup
 
 __all__ = ["ChatModel"]
 
@@ -91,7 +91,7 @@ class ChatModel:
     DEEPSEEK_BASE_URL = "https://api.deepseek.com"
     COPILOT_BASE_URL = "https://api.githubcopilot.com"
 
-    GLOBAL_DIR = "~/.config/voicert"
+    GLOBAL_DIR = "~/.config/lumo"
     GLOBAL_FILE = "models.yaml"
 
     MODEL_ENVS = {
@@ -137,12 +137,12 @@ class ChatModel:
     def _global_path() -> str:
         """Global models file path, seeded on first open.
 
-        XDG config dir; VOICERT_CONFIG_DIR overrides for tests.
+        XDG config dir; LUMO_CONFIG_DIR overrides for tests.
         ..
         """
-        from src.paths import VoicertPaths
+        from src.paths import LumoPaths
 
-        return VoicertPaths.models_path()
+        return LumoPaths.models_path()
 
     @classmethod
     def _seed_global(cls, path: str) -> dict:
@@ -151,7 +151,7 @@ class ChatModel:
         Returns the seeded mapping for immediate use.
         ..
         """
-        VoicertSetup.ensure()
+        LumoSetup.ensure()
         return AppConfig.load_models()
 
     @classmethod

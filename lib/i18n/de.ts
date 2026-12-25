@@ -1,5 +1,5 @@
 /*
-German (de) locale for the VoiceRT product page. Flat key -> text map with
+German (de) locale for the Lumo product page. Flat key -> text map with
 the same keys as en.ts, checked against TranslationKey.
 */
 
@@ -21,7 +21,7 @@ const de = {
   "hero.kicker": "Voice-Agent-Harness",
   "hero.taglineA": "Sprich. Es denkt.",
   "hero.taglineB": "Fertig.",
-  "hero.lede": "VoiceRT macht aus deiner Stimme fertige Arbeit. Eine Sprachschleife unter einer Sekunde, ein Agent-Harness mit 28 Werkzeugen und ein Gedächtnis, das bleibt — auf deinem eigenen Rechner oder mit den Cloud-Modellen, die du schon nutzt.",
+  "hero.lede": "Lumo macht aus deiner Stimme fertige Arbeit. Eine Sprachschleife unter einer Sekunde, ein Agent-Harness mit 28 Werkzeugen und ein Gedächtnis, das bleibt — auf deinem eigenen Rechner oder mit den Cloud-Modellen, die du schon nutzt.",
   "hero.ctaPrimary": "v0.0.1 herunterladen",
   "hero.ctaSecondary": "Feature-Reel ansehen",
   "hero.meta1": "Linux · macOS · Windows · iOS · Android",
@@ -45,7 +45,7 @@ const de = {
   "reel.label": "Feature-Reel",
   "reel.preview": "Live-Oberflächenvorschau",
   "shot.caption": "Echter App-Screenshot",
-  "shot.alt": "Screenshot der VoiceRT-Desktop-App",
+  "shot.alt": "Screenshot der Lumo-Desktop-App",
   "reel.deviceLabel": "Vorschau-Gerät",
   "reel.desktop": "Desktop",
   "reel.mobile": "Mobil",
@@ -96,7 +96,7 @@ const de = {
 
   "f4.tag": "Gedächtnis",
   "f4.title": "Gedächtnis, das sich aufbaut.",
-  "f4.desc": "Ein Arbeitsfenster von 20 Turns, ein episodischer Vektorspeicher und eine von Hand editierbare Fakten-Datei. VoiceRT merkt sich Projekte, Vorlieben und Entscheidungen über Sitzungen hinweg.",
+  "f4.desc": "Ein Arbeitsfenster von 20 Turns, ein episodischer Vektorspeicher und eine von Hand editierbare Fakten-Datei. Lumo merkt sich Projekte, Vorlieben und Entscheidungen über Sitzungen hinweg.",
   "f4.m1n": "L1 · L2 · L3",
   "f4.m1l": "Arbeits-, episodisches und semantisches Gedächtnis",
   "f4.m2n": "3 Abrufe",
@@ -158,7 +158,7 @@ const de = {
   "s4.l2": "L2 · EPISODISCH",
   "s4.l2v": "„Bevorzugt pnpm statt npm“",
   "s4.l3": "L3 · FAKTEN",
-  "s4.l3v": "Projekt: VoiceRT · Zeitzone: Europe/Berlin",
+  "s4.l3v": "Projekt: Lumo · Zeitzone: Europe/Berlin",
   "s4.flow1": "SQLite",
   "s4.flow2": "TOP-3-ABRUF",
   "s4.flow3": "PROMPT",
@@ -218,7 +218,7 @@ const de = {
   "manifest.dateLabel": "Veröffentlicht",
   "manifest.dateVal": "3. Dez. 2026",
   "manifest.engineLabel": "Offline-Engine",
-  "manifest.engineVal": "voicert-infer · reines Rust",
+  "manifest.engineVal": "lumo-infer · reines Rust",
   "manifest.licenseLabel": "Lizenz",
   "manifest.licenseVal": "BSL 1.1 → Apache 2.0 am 31.12.2030",
   "manifest.linksLabel": "Anderswo",
@@ -231,7 +231,7 @@ const de = {
   "sc.tag": "Komplexe Aufgabe · Live-Demo",
   "sc.titleA": "Ein Prompt.",
   "sc.titleB": "Ein Release-Dossier.",
-  "sc.desc": "Sieh zu, wie VoiceRT vor dem v0.0.1-Release das eigene Repository prüft. Der Planer delegiert an die Spezialisten Shell und Browser, zwei Policy-Gates warten auf Freigabe, und ein Markdown-Dossier landet in einer gespeicherten Run-Karte.",
+  "sc.desc": "Sieh zu, wie Lumo vor dem v0.0.1-Release das eigene Repository prüft. Der Planer delegiert an die Spezialisten Shell und Browser, zwei Policy-Gates warten auf Freigabe, und ein Markdown-Dossier landet in einer gespeicherten Run-Karte.",
   "sc.m1n": "47.6s",
   "sc.m1l": "Echtzeit-Lauf, live aufgezeichnet",
   "sc.m2n": "2 + 2",
@@ -241,7 +241,7 @@ const de = {
   "sc.step3": "Freigeben",
   "sc.step4": "Prüfen",
   "sc.step5": "Dossier",
-  "sc.videoLabel": "VoiceRT-Demo für komplexe Aufgaben abspielen",
+  "sc.videoLabel": "Lumo-Demo für komplexe Aufgaben abspielen",
   "sc.caption": "Live aufgezeichnet · HyDE-Theme Catppuccin Mocha",
   "sc.reelTag": "Komplexe-Aufgabe-Demo",
 

@@ -1,6 +1,6 @@
 # docs
 
-Technical documentation for `voice-pipeline`. Start here, then go deep.
+Technical documentation for `lumo`. Start here, then go deep.
 
 | Doc | What it covers |
 |---|---|
@@ -48,6 +48,6 @@ Technical documentation for `voice-pipeline`. Start here, then go deep.
 
 Conventions used across these docs:
 
-- `file:line` references are to the repo root (`voice-pipeline/`).
-- All commands assume `PYTHONPATH=.` from inside `voice-pipeline/`.
+- `file:line` references are to the repo root (`lumo/`).
+- All commands assume `PYTHONPATH=.` from inside `lumo/`.
 - "Measured" numbers come from the 2026-09-12 sweep (RTX 3050 4GB, Qwen2.5-0.5B stack, kept for reference) unless noted.

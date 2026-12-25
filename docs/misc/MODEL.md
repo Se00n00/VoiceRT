@@ -113,7 +113,7 @@
     + ──────────┐                                  .
     │   ┌───────────────────────────┐               \_ [2048 Context cap in pure-Rust engine]
     │   | HYBRID ATTN ~75% linear   │              .
-    │   |           ~25% full (16×)  │               \_ [CPU/RAM KV cache inside voicert-infer]
+    │   |           ~25% full (16×)  │               \_ [CPU/RAM KV cache inside lumo-infer]
     └──[RMS-NORM]───┘                              .
     │                                               \_ [text-only | GGUF read directly in Rust]
  [INPUT]  (src/models/inference/src/bonsai.rs, loaded via `backend="bonsai"`)

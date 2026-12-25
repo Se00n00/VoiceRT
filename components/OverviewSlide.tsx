@@ -1,5 +1,5 @@
 /*
-Opening overview slide for the VoiceRT sticky tour: hero headline, lede,
+Opening overview slide for the Lumo sticky tour: hero headline, lede,
 download and reel actions, platform meta and the real desktop app screenshot.
 */
 
@@ -27,7 +27,7 @@ export default function OverviewSlide({ t, onNavigate }: OverviewSlideProps): JS
           <span>{t("hero.sheet")}</span>
         </p>
         <h1 className="hero-title">
-          Voice<span className="title-rt">RT</span>
+          Lu<span className="title-rt">mo</span>
         </h1>
         <p className="hero-kicker mono">{t("hero.kicker")}</p>
         <p className="hero-tagline">
@@ -78,7 +78,7 @@ export default function OverviewSlide({ t, onNavigate }: OverviewSlideProps): JS
             <i></i>
             <i></i>
             <i></i>
-            <span>VoiceRT · v0.0.1</span>
+            <span>Lumo · v0.0.1</span>
           </div>
           <img
             className="shot-img"

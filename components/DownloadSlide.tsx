@@ -1,5 +1,5 @@
 /*
-Download slide for the VoiceRT sticky tour: Linux packages (AppImage, .deb,
+Download slide for the Lumo sticky tour: Linux packages (AppImage, .deb,
 .rpm), macOS (Apple silicon), Windows, plus iOS and Android companion links.
 */
 

@@ -67,9 +67,9 @@ request and calls `JsonSessionMemory.remember_turn` once in `after_agent`.
 
 The Tauri client (`src/frontend/src/app.tsx`) stores:
 
-- `localStorage["voicert.recents"]` — up to 20 ids + names, plus a pinned
+- `localStorage["lumo.recents"]` — up to 20 ids + names, plus a pinned
   offline sample session.
-- `localStorage["voicert.model"]` and `localStorage["voicert.theme"]` —
+- `localStorage["lumo.model"]` and `localStorage["lumo.theme"]` —
   restored on first contact.
 - `?sid=<id>` in the URL — restored at boot.
 
@@ -94,7 +94,7 @@ and the client falls back to the offline name.
 
 Open a recent from the sidebar or boot the web UI with `?sid=<id>`. The
 client fetches the window from `/term/history`; the canonical JSON lives
-under the sessions directory (`~/.local/share/voicert/sessions/` by
+under the sessions directory (`~/.local/share/lumo/sessions/` by
 default). If the backend has no record, the app is responsible for
 loading its own persisted JSON via `import_session`.
 

@@ -1,7 +1,7 @@
 "use client";
 
 /*
-Scroll-driven product tour for the VoiceRT landing page. One sticky screen
+Scroll-driven product tour for the Lumo landing page. One sticky screen
 holds every phase — overview, concept, six feature slides, download and
 source/manifest — over a single tall scroll track.
 */

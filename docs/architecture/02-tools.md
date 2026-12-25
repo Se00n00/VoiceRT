@@ -79,7 +79,7 @@ an `error: ...` string.
 3. `~/.config/opencode/skills/<name>/SKILL.md`
 
 A blank name lists what is installed. Note: `src/setup.py` seeds
-`~/.config/voicert/skills`, which the loader above does not scan yet.
+`~/.config/lumo/skills`, which the loader above does not scan yet.
 
 ### Deepagents built-ins
 
@@ -210,7 +210,7 @@ A blocked or cancelled call comes back as an observation string starting with
 `src/agent/mcp/config.py` resolves servers in this order (`config.py:1-128`):
 
 ```
-explicit path → $MCP_CONFIG → ~/.config/voicert/mcp.yaml → bundled voice-tools fallback
+explicit path → $MCP_CONFIG → ~/.config/lumo/mcp.yaml → bundled voice-tools fallback
 ```
 
 The fallback builds a stdio connection to `python -m src.agent.mcp.mcp`

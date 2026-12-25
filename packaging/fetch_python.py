@@ -84,7 +84,7 @@ class PythonRuntime:
         """
         url = API_TAG.format(tag=self.tag) if self.tag else API_LATEST
         request = urllib.request.Request(
-            url, headers={"User-Agent": "voicert-packaging"})
+            url, headers={"User-Agent": "lumo-packaging"})
         with urllib.request.urlopen(request, timeout=60) as response:
             return json.load(response)
 
@@ -97,10 +97,10 @@ class PythonRuntime:
             "https://github.com/astral-sh/python-build-standalone/"
             f"releases/download/{self.release_tag}/{name}"
         )
-        handle, path = tempfile.mkstemp(prefix="voicert-python-", suffix=".tar.gz")
+        handle, path = tempfile.mkstemp(prefix="lumo-python-", suffix=".tar.gz")
         os.close(handle)
         request = urllib.request.Request(
-            url, headers={"User-Agent": "voicert-packaging"})
+            url, headers={"User-Agent": "lumo-packaging"})
         with urllib.request.urlopen(request, timeout=300) as response:
             with open(path, "wb") as out:
                 while True:

@@ -1,5 +1,5 @@
 /*
-Animated in-device scenes for the VoiceRT feature reel: voice loop, agent
+Animated in-device scenes for the Lumo feature reel: voice loop, agent
 harness, policy gate, memory, models and everywhere. Each scene activates by
 class so CSS restarts its keyframes when the reel advances.
 */
@@ -99,7 +99,7 @@ function SceneVoice({ t, active }: SceneProps): JSX.Element {
         <p>{t("s1.user")}</p>
       </div>
       <div className="chat-line bot">
-        <span className="mono">VoiceRT</span>
+        <span className="mono">Lumo</span>
         <p>{t("s1.reply")}</p>
       </div>
       <div className="sc-foot mono">
@@ -244,7 +244,7 @@ function SceneModels({ t, active }: SceneProps): JSX.Element {
       </div>
       <div className="models-grid">
         <div className="model-col local">
-          <span className="m-head mono">voicert-infer</span>
+          <span className="m-head mono">lumo-infer</span>
           <div className="model-row">
             <strong>Qwen3-0.6B</strong>
             <span className="mono">LLM</span>
@@ -290,7 +290,7 @@ function SceneEverywhere({ t, active }: SceneProps): JSX.Element {
       <div className="every-grid">
         <div className="mini-cockpit">
           <div className="mc-head mono">
-            <span className="dot"></span>VoiceRT · localhost:8004
+            <span className="dot"></span>Lumo · localhost:8004
           </div>
           {COCKPIT_METRICS.map((metric) => (
             <div className="mc-metric" key={metric.label}>

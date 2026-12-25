@@ -36,7 +36,7 @@ def request_token(scope: dict) -> str:
             text = value.decode("latin-1", "ignore").strip()
             if text.lower().startswith("bearer ") and text[7:].strip():
                 return text[7:].strip()
-        if key.lower() == b"x-voicert-token":
+        if key.lower() == b"x-lumo-token":
             text = value.decode("latin-1", "ignore").strip()
             if text:
                 return text

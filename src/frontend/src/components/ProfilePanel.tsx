@@ -1,6 +1,6 @@
 /**
  * Settings user profile: name and about text stored locally in
- * voicert.json and injected into the agent's system prompt. Talks to
+ * lumo.json and injected into the agent's system prompt. Talks to
  * GET/POST /profile and saves only on demand.
  */
 import { createSignal, onMount } from "solid-js";

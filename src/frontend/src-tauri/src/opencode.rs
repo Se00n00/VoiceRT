@@ -55,7 +55,7 @@ fn fallback_session_id() -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!("voicert-{}-{nanos}", std::process::id())
+    format!("lumo-{}-{nanos}", std::process::id())
 }
 
 /// Install the ring crypto provider once before reqwest builds a TLS client.

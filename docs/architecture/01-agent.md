@@ -10,7 +10,7 @@ Nothing here is aspirational. Every claim names the file that implements it.
 ## 1.1 Component map
 
 ```
-voice-pipeline/
+lumo/
 ├── src/agent/
 │   ├── voice_agent/
 │   │   ├── agent.py             # VoiceAgent: text + voice entries

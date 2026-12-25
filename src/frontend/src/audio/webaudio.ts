@@ -55,7 +55,7 @@ export async function createRecorder(onLevel?: (rms: number) => void): Promise<R
   };
   try {
     await ctx.audioWorklet.addModule(workletUrl);
-    const node = new AudioWorkletNode(ctx, "voicert-recorder", {
+    const node = new AudioWorkletNode(ctx, "lumo-recorder", {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [1],
@@ -173,7 +173,7 @@ export async function startVoiceCapture(opts?: {
   const onDisposer = (fn: () => void) => disposers.push(fn);
   try {
     await ctx.audioWorklet.addModule(workletUrl);
-    const node = new AudioWorkletNode(ctx, "voicert-recorder", {
+    const node = new AudioWorkletNode(ctx, "lumo-recorder", {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [1],

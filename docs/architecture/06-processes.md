@@ -8,7 +8,7 @@ One backend on `:8004`, started by the Tauri client or manually in development.
 |---|---|---|
 | `PYTHONPATH=. .venv/bin/python -m src.server` | 8004 | FastAPI backend (voice + text + GUI) |
 | `cd src/frontend && npm run dev` | — | Tauri + SolidJS client (dev backend manual) |
-| `voicert` (bundled release) | 8004 | Tauri client spawns `backend-dist` and kills it on exit |
+| `lumo` (bundled release) | 8004 | Tauri client spawns `backend-dist` and kills it on exit |
 
 **Run one at a time.** Two agents = two weight copies = duplicated RAM and
 contention on the Rust inference sidecar (and CUDA OOM if any GPU path is
@@ -44,7 +44,7 @@ Supporting pieces (`src/server/state.py`): `_build_llm`, `_free_llm_gpu`,
 Turn work is dispatched with `asyncio.create_task`.
 
 `/model/switch` to an explicitly warmed leg resets the lazy-worker latch
-(`state.py: switch_model`); offline profiles share the `voicert-infer`
+(`state.py: switch_model`); offline profiles share the `lumo-infer`
 sidecar, which keeps resident qwen/whisper/kokoro/bonsai slots and unloads
 the outgoing LLM before committing the new one so the swap never leaves a
 dead engine or doubled weights.

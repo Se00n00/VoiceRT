@@ -1,5 +1,5 @@
 """
-Local session store in ~/.local/share/voicert. Plus file metadata:
+Local session store in ~/.local/share/lumo. Plus file metadata:
 contract sqlite mainstore + timestamp log + tool spill files,
 dependencies stdlib only, who calls it server bootstrap and harness.
 """
@@ -10,9 +10,9 @@ import os
 import sqlite3
 import time
 
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
-__all__ = ["VoicertStore"]
+__all__ = ["LumoStore"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS tool_outputs (
 """
 
 
-class VoicertStore:
+class LumoStore:
     """SQLite mainstore plus log and tool-output spill.
 
     ..
@@ -43,9 +43,9 @@ class VoicertStore:
 
         ..
         """
-        self.data_dir = os.path.expanduser(data_dir) if data_dir else VoicertPaths.data_dir()
-        self.db_path = os.path.join(self.data_dir, "voicert.db")
-        self.log_path = os.path.join(self.data_dir, "voicert.log")
+        self.data_dir = os.path.expanduser(data_dir) if data_dir else LumoPaths.data_dir()
+        self.db_path = os.path.join(self.data_dir, "lumo.db")
+        self.log_path = os.path.join(self.data_dir, "lumo.log")
         self.spill_dir = os.path.join(self.data_dir, "tool_outputs")
 
     def ensure(self) -> str:

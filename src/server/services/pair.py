@@ -12,7 +12,7 @@ import os
 import secrets
 import time
 
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 from . import system
 
@@ -42,7 +42,7 @@ class Pairing:
 
         ..
         """
-        return os.path.join(VoicertPaths.config_dir(), "paired.json")
+        return os.path.join(LumoPaths.config_dir(), "paired.json")
 
     def _load(self) -> dict:
         """Load unexpired paired-device records; bad files read as empty.

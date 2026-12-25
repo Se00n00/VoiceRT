@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""High-quality voice-pipeline graphs from measured data (no GPU needed).
+"""High-quality lumo graphs from measured data (no GPU needed).
 
 Reads benchmarks/results/voice_lazy_20261002.json and renders:
   1. turn_anatomy.png — where the seconds go per turn kind (log scale)

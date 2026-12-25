@@ -95,7 +95,7 @@ RESPONSE
 ```json
 {
   "event": "summary",
-  "reply": "renamed voicert.log to voicert.log.1"
+  "reply": "renamed lumo.log to lumo.log.1"
 }
 ```
 ----

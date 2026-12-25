@@ -1,7 +1,7 @@
 "use client";
 
 /*
-Client shell for the VoiceRT product page. Owns the persisted theme and
+Client shell for the Lumo product page. Owns the persisted theme and
 language state, keeps <html lang>, document title and theme-color meta in
 sync, and composes the header, main sections and footer.
 */
@@ -45,8 +45,8 @@ function syncThemeMeta(theme: Theme): void {
   if (meta) meta.setAttribute("content", THEME_COLORS[theme]);
 }
 
-/** Render the complete VoiceRT landing page with client-side state. */
-export default function VoiceRtPage(): JSX.Element {
+/** Render the complete Lumo landing page with client-side state. */
+export default function LumoPage(): JSX.Element {
   const [localeCode, setLocaleCode] = useState<LocaleCode>(DEFAULT_LOCALE);
   const locale = getLocale(localeCode);
 
@@ -59,7 +59,7 @@ export default function VoiceRtPage(): JSX.Element {
     document.documentElement.lang = locale.htmlLang;
     const taglineA = translate(locale, "hero.taglineA");
     const taglineB = translate(locale, "hero.taglineB");
-    const title = `VoiceRT — ${taglineA} ${taglineB}`;
+    const title = `Lumo — ${taglineA} ${taglineB}`;
     document.title = title;
     // Next re-applies the static metadata title during hydration; assert the
     // localized title on the next frame so a stored locale wins.

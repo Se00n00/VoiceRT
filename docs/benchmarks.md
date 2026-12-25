@@ -11,7 +11,7 @@ and the concurrency/cost tables are a Qwen2.5-era reference stack. The
 custom paged runtime (`src/inference/`, `benchmarks/engine_bench.py`)
 is deleted; its numbers below stay for history only.
 
-All commands assume `PYTHONPATH=.` from inside `voice-pipeline/`.
+All commands assume `PYTHONPATH=.` from inside `lumo/`.
 
 ## Reproduce
 

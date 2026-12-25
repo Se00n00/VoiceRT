@@ -2,7 +2,7 @@
 
 Run with the project's Python venv that provides torch + safetensors:
   .venv/bin/python tools/convert_kokoro.py --voice af_heart
-Outputs land in `VOICERT_KOKORO_CONVERTED_DIR` or next to the HF cache
+Outputs land in `LUMO_KOKORO_CONVERTED_DIR` or next to the HF cache
 (`<hub>/models--hexgrad--Kokoro-82M/kokoro_converted/`). Rust inference only
 reads the resulting f32 safetensors, never torch.
 """
@@ -33,7 +33,7 @@ def hub_cache_dir() -> Path:
 
 
 def find_snapshot() -> Path:
-    env = os.environ.get("VOICERT_KOKORO_SNAPSHOT") or os.environ.get("KOKORO_SNAPSHOT")
+    env = os.environ.get("LUMO_KOKORO_SNAPSHOT") or os.environ.get("KOKORO_SNAPSHOT")
     if env and Path(env).is_dir():
         return Path(env)
     model_dir = hub_cache_dir() / f"models--{REPO.replace('/', '--')}"
@@ -55,7 +55,7 @@ def find_snapshot() -> Path:
 
 
 def converted_dir(snapshot: Path) -> Path:
-    env = os.environ.get("VOICERT_KOKORO_CONVERTED_DIR")
+    env = os.environ.get("LUMO_KOKORO_CONVERTED_DIR")
     if env:
         return Path(env).expanduser()
     return snapshot.parent.parent / "kokoro_converted"

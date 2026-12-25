@@ -1,5 +1,5 @@
 /*
-Source and release slide for the VoiceRT sticky tour: run-from-source
+Source and release slide for the Lumo sticky tour: run-from-source
 commands with copy feedback, install caveats, manifest links and compact
 site footer.
 */
@@ -165,7 +165,7 @@ export default function SourceSlide({ t, onNavigate }: SourceSlideProps): JSX.El
             </a>
           </div>
           <p className="manifest-note mono">
-            VOICERT / 0.0.1 / <span>{t("manifest.engineVal")}</span>
+            LUMO / 0.0.1 / <span>{t("manifest.engineVal")}</span>
           </p>
         </aside>
       </div>

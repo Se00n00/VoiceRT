@@ -1,10 +1,10 @@
 [package]
-name = "voicert-tauri"
+name = "lumo-tauri"
 version = "0.0.1"
 edition = "2021"
 
 [lib]
-name = "voicert_tauri_lib"
+name = "lumo_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

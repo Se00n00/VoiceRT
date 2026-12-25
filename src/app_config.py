@@ -1,5 +1,5 @@
 """
-Global config reads and writes under ~/.config/voicert. Plus file metadata:
+Global config reads and writes under ~/.config/lumo. Plus file metadata:
 contract defaults + YAML/JSON load/save, dependencies stdlib + yaml +
 src.paths, who calls it provider/delegate/setup.
 """
@@ -9,12 +9,12 @@ import os
 
 import yaml
 
-from src.paths import VoicertPaths
+from src.paths import LumoPaths
 
 __all__ = ["AppConfig"]
 
 DEFAULT_MCP_YAML = """# MCP servers for the voice agent's extra tools.
-# Managed at ~/.config/voicert/mcp.yaml (seeded on first start).
+# Managed at ~/.config/lumo/mcp.yaml (seeded on first start).
 # Rules: no secrets here, ever. Keys travel via environment, and
 # `env:` below only MERGES over the process environment.
 
@@ -149,7 +149,7 @@ class AppConfig:
 
         ..
         """
-        path = VoicertPaths.models_path()
+        path = LumoPaths.models_path()
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as fh:
                 try:
@@ -176,7 +176,7 @@ class AppConfig:
             raise ValueError("refusing to save an empty model id")
         data = AppConfig.load_models()
         data[name] = value
-        dest = VoicertPaths.models_path()
+        dest = LumoPaths.models_path()
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         payload = {"default_backend": AppConfig.default_backend(), "models": data}
         with open(dest, "w", encoding="utf-8") as fh:
@@ -190,7 +190,7 @@ class AppConfig:
 
         ..
         """
-        path = VoicertPaths.models_path()
+        path = LumoPaths.models_path()
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as fh:
                 try:
@@ -205,12 +205,12 @@ class AppConfig:
 
     @staticmethod
     def load_settings() -> dict:
-        """Voicert settings with builtin fallback, never raises.
+        """Lumo settings with builtin fallback, never raises.
 
         ..
         """
         try:
-            with open(VoicertPaths.settings_path(), encoding="utf-8") as fh:
+            with open(LumoPaths.settings_path(), encoding="utf-8") as fh:
                 raw = json.load(fh)
         except (OSError, ValueError):
             return dict(DEFAULT_SETTINGS)
@@ -235,7 +235,7 @@ class AppConfig:
 
     @staticmethod
     def save_profile(name: str, about: str) -> str:
-        """Persist name/about inside voicert.json, keeping other keys.
+        """Persist name/about inside lumo.json, keeping other keys.
 
         ..
         """
@@ -244,7 +244,7 @@ class AppConfig:
             "name": str(name or "").strip()[:AppConfig.PROFILE_NAME_MAX],
             "about": str(about or "").strip()[:AppConfig.PROFILE_ABOUT_MAX],
         }
-        dest = VoicertPaths.settings_path()
+        dest = LumoPaths.settings_path()
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         with open(dest, "w", encoding="utf-8") as fh:
             json.dump(raw, fh, indent=2, sort_keys=True)
@@ -253,7 +253,7 @@ class AppConfig:
 
     @staticmethod
     def spill_chars() -> int:
-        """Tool-output spill threshold from voicert.json.
+        """Tool-output spill threshold from lumo.json.
 
         ..
         """

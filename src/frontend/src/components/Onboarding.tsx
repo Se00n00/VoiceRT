@@ -91,7 +91,7 @@ export function Onboarding(props: {
       <div class="onboarding-card relative flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-black/90 shadow-2xl ring-1 ring-white/15 sm:max-h-[min(760px,92dvh)] sm:max-w-4xl sm:rounded-3xl">
         <div class="flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pt-5">
           <div class="flex items-baseline gap-2.5">
-            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60">VoiceRT</span>
+            <span class="text-[11px] uppercase tracking-[0.22em] text-white/60">Lumo</span>
             <span class="font-mono text-[10px] text-white/30">
               {step() + 1} / {STEP_COUNT}
             </span>

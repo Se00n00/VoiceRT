@@ -1,5 +1,5 @@
 /*
-Root layout for the VoiceRT product page. Exports metadata and viewport
+Root layout for the Lumo product page. Exports metadata and viewport
 settings, preloads the bundled fonts, applies the saved theme before paint
 and mounts the shared icon sprite around every route.
 */
@@ -12,17 +12,17 @@ import "./site.css";
 import "./scenes.css";
 
 export const metadata: Metadata = {
-  title: "VoiceRT — Speak. It thinks. It's done.",
+  title: "Lumo — Speak. It thinks. It's done.",
   description:
-    "VoiceRT is a local-first, real-time voice agent harness. A sub-second speech loop, 28 tools, three specialists and lasting memory — on your machine or your favourite cloud model.",
-  applicationName: "VoiceRT",
+    "Lumo is a local-first, real-time voice agent harness. A sub-second speech loop, 28 tools, three specialists and lasting memory — on your machine or your favourite cloud model.",
+  applicationName: "Lumo",
   icons: {
     icon: [{ url: "/assets/img/favicon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/assets/img/app-icon.png" }]
   },
   openGraph: {
     type: "website",
-    title: "VoiceRT — Speak. It thinks. It's done.",
+    title: "Lumo — Speak. It thinks. It's done.",
     description:
       "A real-time voice agent for one small machine. 28 tools, three specialists, lasting memory. Local-first, cloud-optional."
   },

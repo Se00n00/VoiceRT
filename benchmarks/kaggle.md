@@ -15,8 +15,8 @@ server binary need a fresh download anyway.
 
 ```bash
 # cell 1: code
-!git clone https://github.com/Se00n00/VoiceRT.git
-%cd VoiceRT/voice-pipeline
+!git clone https://github.com/Se00n00/Lumo.git
+%cd Lumo/lumo
 # cell 2: env (torch CUDA build is the big download; pyproject.toml +
 # uv.lock pins are verified for Python 3.13: kokoro splits by version
 # marker, torch pair is 2.6.0/2.6.0, mcp-adapters is 0.3.2)

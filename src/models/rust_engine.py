@@ -1,6 +1,6 @@
-"""Python client and async legs for the pure-Rust VoiceRT inference engine.
+"""Python client and async legs for the pure-Rust Lumo inference engine.
 
-Contract: one persistent JSON-lines subprocess (`voicert-infer serve`)
+Contract: one persistent JSON-lines subprocess (`lumo-infer serve`)
 shared by STT/TTS/LLM/Bonsai facades; no torch or llama.cpp involved.
 Dependencies: stdlib subprocess/base64/threading, numpy for audio arrays.
 Used by: src.models.stt, src.models.tts, src.models.llm, src.server.state.
@@ -33,11 +33,11 @@ __all__ = [
 
 
 def _binary_candidates() -> list:
-    """Ordered candidate locations of the `voicert-infer` binary.
+    """Ordered candidate locations of the `lumo-infer` binary.
 
     ..
     """
-    exe = "voicert-infer.exe" if os.name == "nt" else "voicert-infer"
+    exe = "lumo-infer.exe" if os.name == "nt" else "lumo-infer"
     root = Path(__file__).resolve().parents[2]
     crate = root / "src" / "models" / "inference"
     local_pkg = Path(__file__).resolve().parent / "inference" / "bin" / exe
@@ -45,16 +45,16 @@ def _binary_candidates() -> list:
         local_pkg,
         crate / "target" / "release" / exe,
         crate / "target" / "debug" / exe,
-        Path("/usr/lib/VoiceRT/bin") / exe,
+        Path("/usr/lib/Lumo/bin") / exe,
     ]
-    env = os.environ.get("VOICERT_INFER_BIN", "").strip()
+    env = os.environ.get("LUMO_INFER_BIN", "").strip()
     if env:
         out.insert(0, Path(env))
     return out
 
 
 def _resolve_binary() -> str | None:
-    """First executable `voicert-infer` path, or None when absent.
+    """First executable `lumo-infer` path, or None when absent.
 
     ..
     """
@@ -64,7 +64,7 @@ def _resolve_binary() -> str | None:
                 return str(path)
         except OSError:
             continue
-    return shutil.which("voicert-infer")
+    return shutil.which("lumo-infer")
 
 
 def rust_engine_available() -> bool:
@@ -94,7 +94,7 @@ def _decode_f32(blob: str) -> np.ndarray:
 
 
 class RustEngine:
-    """One persistent `voicert-infer serve` subprocess and RPC client."""
+    """One persistent `lumo-infer serve` subprocess and RPC client."""
 
     def __init__(self) -> None:
         """Create an unspawned client; the process starts on first RPC.
@@ -145,11 +145,11 @@ class RustEngine:
             )
         env = os.environ.copy()
         env.setdefault("RUST_BACKTRACE", "1")
-        env.setdefault("VOICERT_PYTHON", sys.executable)
+        env.setdefault("LUMO_PYTHON", sys.executable)
         script = (Path(__file__).resolve().parent / "inference" / "tools"
                   / "convert_kokoro.py")
         if script.is_file():
-            env.setdefault("VOICERT_KOKORO_SCRIPT", str(script))
+            env.setdefault("LUMO_KOKORO_SCRIPT", str(script))
         proc = subprocess.Popen(
             [binary, "serve"],
             stdin=subprocess.PIPE,
@@ -164,7 +164,7 @@ class RustEngine:
             target=self._drain_stderr,
             args=(proc.stderr,),
             daemon=True,
-            name="voicert-infer-stderr",
+            name="lumo-infer-stderr",
         ).start()
 
     def _stop_locked(self) -> None:
@@ -313,7 +313,7 @@ class RustBonsaiLeg:
         ..
         """
         self.packing = str(packing or "ptq1_0").lower()
-        self.base_url = "rust:voicert-infer"
+        self.base_url = "rust:lumo-infer"
         self.engine = get_engine()
         self.engine.request("bonsai.load", packing=self.packing)
 
