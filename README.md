@@ -2,7 +2,7 @@
 
 ---
 
-<img src="docs/app.png" alt="Lumo desktop app">
+<img src="public/assets/img/app-screenshot.png" alt="Lumo desktop app">
 
 <p align="center">
   <a href="https://x.com/Se00n001">
