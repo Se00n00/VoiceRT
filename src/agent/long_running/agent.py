@@ -55,7 +55,7 @@ class LongRunningConfig(BaseModel):
     mcp_config: str | None = None
     use_tool_router: bool = False
     tool_top_k: int = 5
-    max_agent_steps: int = 6
+    max_agent_steps: int = 25
     recursion_limit: int = 10
     speak_text_turns: bool = True
     max_inflight: int = 4
