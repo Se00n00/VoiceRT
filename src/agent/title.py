@@ -1,4 +1,4 @@
-"""Two-word session titles from the small leg.
+"""2-3-word AI session titles from the small leg or cloud chat model.
 
 Ported in spirit from opencode's title generator
 (``packages/opencode/src/agent/prompt/title.txt`` + the forked
@@ -24,6 +24,8 @@ punctuation, which then has to be parsed away.
 from __future__ import annotations
 
 import re
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from src.agent.prompts.title import (  # noqa: F401  (single home, re-exported)
     TITLE_FEWSHOT,
@@ -51,7 +53,7 @@ def _is_preamble(head: str) -> bool:
 
 
 def title_messages(text: str) -> list:
-    """Prompt for the two-word title.
+    """Prompt for the 2-3-word title.
 
     Deliberately no tool specs and no chat history: the question is about
     *this* utterance, and handing the 0.6B a transcript makes it answer the
@@ -59,8 +61,13 @@ def title_messages(text: str) -> list:
     """
     msgs = [{"role": "system", "content": TITLE_SYSTEM}]
     msgs.extend(TITLE_FEWSHOT)
-    msgs.append({"role": "user",
-                 "content": str(text or "").strip()[:600]})
+    msgs.append({
+        "role": "user",
+        "content": (
+            f"Conversation opener:\n{str(text or '').strip()[:600]}\n\n"
+            "Return ONLY a 2-3 word title for this conversation, not an answer."
+        ),
+    })
     return msgs
 
 
@@ -79,8 +86,8 @@ def derive_title(text: str, max_chars: int = 48) -> str:
     return clean[:max_chars].rstrip() + "…"
 
 
-def parse_title(raw: str, max_words: int = 2, max_chars: int = 40) -> str | None:
-    """Two-word title from raw model output, or ``None`` if unusable.
+def parse_title(raw: str, max_words: int = 3, max_chars: int = 40) -> str | None:
+    """2-3-word title from raw model output, or ``None`` if unusable.
 
     Strips ``<think>`` traces, preambles ("Sure! Here is a title: ..."),
     quotes and trailing punctuation, then keeps at most ``max_words``
@@ -89,7 +96,11 @@ def parse_title(raw: str, max_words: int = 2, max_chars: int = 40) -> str | None
     """
     text = re.sub(r"<think>[\s\S]*?</think>", " ", str(raw or ""), flags=re.I)
     text = re.sub(r"<think>[\s\S]*$", " ", text)          # unterminated trace
-    text = text.replace("\n", " ").replace("\r", " ")
+    text = text.replace("\r", " ")
+    # Drop list markers each model may put in front of the topic line.
+    text = re.sub(r"(?m)^[ \t]*(?:[-*•]|\d+[.)])[ \t]*", "", text)
+    text = text.replace("\n", " ")
+
     # Drop a leading preamble: the model narrating "Sure! Here is a title:
     # Debug errors" names the same topic as "Debug errors". Only when the
     # head reads as narration (two or more words, or a bare cue word) —
@@ -111,25 +122,58 @@ def parse_title(raw: str, max_words: int = 2, max_chars: int = 40) -> str | None
     return out or None
 
 
-async def generate_title(llm, text: str, *,
-                         max_words: int = 2) -> tuple[str | None, str]:
-    """Ask the model for a two-word title.
+def _lc_messages(messages: list) -> list:
+    """Convert title few-shot dicts into LangChain message objects."""
+    out = []
+    for item in messages:
+        role = str(item.get("role") or "user")
+        content = str(item.get("content") or "")
+        if role == "system":
+            out.append(SystemMessage(content=content))
+        elif role == "assistant":
+            out.append(AIMessage(content=content))
+        else:
+            out.append(HumanMessage(content=content))
+    return out
 
-    Returns ``(title, reason)``. Never raises: a dead leg, an
-    unparsable answer and an empty utterance all return ``None`` with a
-    reason, because the caller falls back to an offline name and a title is
-    never worth failing a turn over.
+
+async def generate_title(llm, text: str, *,
+                         max_words: int = 3,
+                         chat_model=None) -> tuple[str | None, str]:
+    """Ask the model for a 2-3-word title.
+
+    Supports both local ``LlmModel`` legs (``generate``) and cloud
+    LangChain chat models (``ainvoke``). Returns ``(title, reason)`` and
+    never raises: a dead leg, an unparsable answer and an empty utterance
+    all return ``None`` with a reason so the caller can fall back.
     """
-    if llm is None:
-        return None, "no-leg"
     if not str(text or "").strip():
         return None, "empty"
-    try:
-        res = await llm.generate(
-            title_messages(text), TITLE_MAX_TOKENS)
-    except Exception as exc:  # noqa: BLE001 - a title is never worth an error
-        return None, f"error:{type(exc).__name__}"
-    title = parse_title(getattr(res, "text", "") or "", max_words=max_words)
+    msgs = title_messages(text)
+    raw = ""
+    if callable(getattr(llm, "generate", None)):
+        try:
+            res = await llm.generate(msgs, TITLE_MAX_TOKENS)
+        except Exception as exc:  # noqa: BLE001 - a title is never worth an error
+            return None, f"error:{type(exc).__name__}"
+        raw = getattr(res, "text", "") or ""
+    elif chat_model is not None and callable(getattr(chat_model, "ainvoke", None)):
+        try:
+            res = await chat_model.ainvoke(_lc_messages(msgs))
+        except Exception as exc:  # noqa: BLE001
+            return None, f"error:{type(exc).__name__}"
+        raw = getattr(res, "content", "") or ""
+        if isinstance(raw, list):
+            parts = []
+            for block in raw:
+                if isinstance(block, dict):
+                    parts.append(str(block.get("text") or ""))
+                else:
+                    parts.append(str(block))
+            raw = " ".join(parts)
+    else:
+        return None, "no-leg"
+    title = parse_title(str(raw), max_words=max_words)
     if not title:
         return None, "unparseable"
     return title, "model"

@@ -391,12 +391,12 @@ def note_turn_end(t0: float) -> None:
 
 
 async def _maybe_title(agent, sid, text, ws) -> None:
-    """Name the session from its opening utterance, once. Never raises.
+    """Name the session from its opening utterance, once, in parallel. Never raises.
 
-    Fired as a background task *after* the first turn finishes rather than
-    concurrently with it (opencode forks this at step 1): offline legs share
-    one persistent Rust engine process, so a concurrent call queues behind
-    the real turn and taxes the user's slowest one.
+    Fired as a background task while the first turn streams so the title
+    updates independently of the answer. AI output is 2-3 words; if the
+    model is unavailable or unparsable, a derived first-message title keeps
+    the session named.
 
     Everything about this is best-effort — a name is decoration on an exit
     card, and the client falls back to an offline name when it never arrives.
@@ -413,7 +413,7 @@ async def _maybe_title(agent, sid, text, ws) -> None:
                     return
             except Exception:
                 pass
-        from src.agent.title import derive_title
+        from src.agent.title import derive_title, generate_title
 
         first = str(text or "")
         if sessions is not None:
@@ -426,7 +426,13 @@ async def _maybe_title(agent, sid, text, ws) -> None:
                         break
             except Exception:
                 pass
-        title = derive_title(first)
+        ai_title, _reason = await generate_title(
+            getattr(agent, "llm", None),
+            first,
+            max_words=3,
+            chat_model=getattr(agent, "chat_model", None),
+        )
+        title = ai_title or derive_title(first)
         if not title:
             return
         if sessions is not None:

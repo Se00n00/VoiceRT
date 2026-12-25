@@ -3197,8 +3197,13 @@ body {
   border: 0 !important;
   outline: none !important;
   --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
   --tw-ring-color: transparent !important;
   filter: none !important;
+  text-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-image: none !important;
 }
 
 /* ---- HITL permission card: borderless surface ---- */
@@ -3341,7 +3346,7 @@ button:focus-visible,
 .chat-suggestions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 6px;
   margin-bottom: 8px;
   padding: 0 2px;
@@ -3378,17 +3383,9 @@ button:focus-visible,
 }
 @media (max-width: 640px) {
   .chat-suggestions {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .chat-suggestions::-webkit-scrollbar {
-    display: none;
+    justify-content: center;
   }
   .chat-suggestion {
-    flex: none;
     font-size: 10.5px;
     padding: 6px 10px;
   }

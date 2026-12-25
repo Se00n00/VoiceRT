@@ -70,6 +70,11 @@ async def term(ws: WebSocket) -> None:
         """
         t0 = note_turn_start()
         was_cancelled = False
+        if sid and not closed["done"]:
+            try:
+                asyncio.create_task(_maybe_title(harness, str(sid), text, ws))
+            except RuntimeError:
+                pass
         try:
             async for event in harness.run_text(text, session_id=sid, cwd=cwd,
                                                 confirm_fn=confirm_fn):
@@ -91,12 +96,7 @@ async def term(ws: WebSocket) -> None:
             note_turn_end(t0)
             turn_task["task"] = None
 
-            if sid and not closed["done"] and not was_cancelled:
-                try:
-                    asyncio.create_task(
-                        _maybe_title(harness, str(sid), text, ws))
-                except RuntimeError:
-                    pass
+            # The title request runs in parallel with the turn (started above).
 
     async def reader() -> None:
         """Read turn/confirm/cancel frames for the socket lifetime.

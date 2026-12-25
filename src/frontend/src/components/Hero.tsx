@@ -752,7 +752,7 @@ export function Transcript(props: {
                     </div>
                   }
                 >
-                  <div id={`msg-${m.id}`} class="bub-you rounded-2xl bg-[#1b1c22]/70 px-4 py-3 text-sm text-white backdrop-blur-xl">
+                  <div id={`msg-${m.id}`} class="bub-you rounded-2xl bg-[#1b1c22]/70 px-4 py-3 text-sm text-white">
                     <div class="mb-0.5 text-[10px] uppercase tracking-widest opacity-60">
                       <span>You</span>
                     </div>
